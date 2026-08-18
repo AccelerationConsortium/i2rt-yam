@@ -708,7 +708,6 @@ class RobotProxy:
             message = f"The robot control loop is not running: {self._health.last_failure}"
             raise RobotUnavailableError(message)
 
-
     def _set_state(self, state: MachineState, generation: int) -> None:
         """
         Write ``_state`` unless an emergency stop intervened.
