@@ -21,7 +21,7 @@ import sys
 import threading
 
 from i2rt.robots.utils import ArmType, GripperType
-from yam_setup import connect, release
+from yam_setup import check_transits, confirm, connect, release
 
 from unitelabs.i2rt_yam.io import (
     CollisionChecker,
@@ -46,6 +46,8 @@ def main() -> int:
     parser.add_argument("--gripper", default="linear_4310", choices=GripperType.available_grippers())
     parser.add_argument("--allow-motion", action="store_true", help="Required to move a physical arm.")
     parser.add_argument("--max-joint-velocity", type=float, default=0.35, help="rad/s (default: 0.35)")
+    parser.add_argument("--transit-threshold", type=float, default=2.5, help="rad; report joint sweeps above this")
+    parser.add_argument("--allow-large-transit", action="store_true", help="Skip the transit confirmation prompt.")
     args = parser.parse_args()
 
     sim = args.channel is None
@@ -94,6 +96,17 @@ def main() -> int:
             validator.validate_position(waypoint)
             if collisions is not None and collisions.would_collide(waypoint):
                 print(f"error: {name} would self-collide")
+                return 1
+
+        hazards, notes = check_transits(names, waypoints, args.transit_threshold)
+        for note in notes:
+            print(f"  note {note}")
+        for hazard in hazards:
+            print(f"  WARN {hazard}")
+        if hazards:
+            print("  Interpolation is linear in joint space; nothing checks the sweep between waypoints.")
+            if not args.allow_large_transit and not confirm("Proceed anyway?"):
+                print("aborted")
                 return 1
 
         label = args.path or " -> ".join(names)

@@ -79,14 +79,22 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     what to type — and therefore exactly what physical risk they are accepting.
     """
     for item in items:
-        for marker, (required_flags, permits) in _HARDWARE_MARKERS.items():
+        # Check EVERY marker on the item, not just the first match. A test
+        # carrying both `hardware` and `torque_release` must satisfy both, or
+        # the more dangerous marker's flag is never checked and the test runs
+        # under the weaker permission.
+        missing: list[str] = []
+        permits: list[str] = []
+        for marker, (required_flags, permitted) in _HARDWARE_MARKERS.items():
             if item.get_closest_marker(marker) is None:
                 continue
-            missing = [flag for flag in required_flags if not config.getoption(flag)]
-            if missing:
-                reason = f"{marker!r} test ({permits}) needs {' '.join(missing)}"
-                item.add_marker(pytest.mark.skip(reason=reason))
-                break
+            absent = [flag for flag in required_flags if not config.getoption(flag)]
+            if absent:
+                missing.extend(flag for flag in absent if flag not in missing)
+                permits.append(permitted)
+        if missing:
+            reason = f"needs {' '.join(sorted(missing))} ({'; '.join(permits)})"
+            item.add_marker(pytest.mark.skip(reason=reason))
 
 
 def pytest_configure(config):
