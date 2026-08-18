@@ -17,14 +17,13 @@ _EXPECTED = {
     "ca.accelerationconsortium/robots/ArmMotionController/v1",
     "ca.accelerationconsortium/robots/GripperController/v1",
     "ca.accelerationconsortium/robots/RobotInformation/v1",
-    "ca.accelerationconsortium/robots/TeachPositionController/v1",
+    "ca.accelerationconsortium/robots/WaypointMotionController/v1",
 }
 
 
 def _config(tmp_path: pathlib.Path) -> I2rtYamConfig:
-    config = I2rtYamConfig()
-    config.taught_positions_path = str(tmp_path / "positions.json")
-    return config
+    """The connector stores nothing, so no per-test paths are needed."""
+    return I2rtYamConfig()
 
 
 def _identifiers(app) -> set[str]:
@@ -63,18 +62,6 @@ class TestCreateApp:
         await generator.__anext__()
         with pytest.raises(StopAsyncIteration):
             await generator.__anext__()
-
-    async def test_taught_positions_path_is_honored(self, tmp_path):
-        target = tmp_path / "nested" / "poses.json"
-        config = I2rtYamConfig()
-        config.taught_positions_path = str(target)
-        generator = create_app(config)
-        app = await generator.__anext__()
-        try:
-            assert "ca.accelerationconsortium/robots/TeachPositionController/v1" in _identifiers(app)
-        finally:
-            with pytest.raises(StopAsyncIteration):
-                await generator.__anext__()
 
 
 class TestEnvironmentOverrides:

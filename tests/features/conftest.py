@@ -10,8 +10,6 @@ The proxy underneath is the real one against i2rt's MuJoCo simulator, so
 these are integration tests of feature-over-io, not mock theatre.
 """
 
-import pathlib
-
 import pytest
 
 from unitelabs.i2rt_yam import features, io
@@ -55,12 +53,6 @@ def gripper(proxy):
 @pytest.fixture
 def info(proxy):
     return features.RobotInformation(proxy, can_channel="can-test", connector_version="9.9.9")
-
-
-@pytest.fixture
-def teach(proxy, tmp_path: pathlib.Path):
-    store = io.TaughtPositionStore(tmp_path / "positions.json")
-    return features.TeachPositionController(proxy, store)
 
 
 class FakeStatus:

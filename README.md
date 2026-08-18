@@ -44,7 +44,7 @@ The simulator (`use_simulator: true`, the default) is i2rt's own MuJoCo-backed `
 | `ArmMotionController` | Phase 1 | `MoveToJointPositions`, `MoveJointsRelative`, `Home` (observable); `Halt`, `Relax`, `EmergencyStop`, `Recover`, `SetGains`; `JointPositions`, `JointVelocities`, `JointTorques`, `MotorTemperatures`, `MachineStatus` (observable); `IsSimulating` |
 | `GripperController` | Phase 1 | `SetGripperPosition` (observable, normalized 0..1), `Open`, `Close`; `GripperPosition`, `GripperEffort`, `GripperLimits`, `GripperType` |
 | `RobotInformation` | Phase 1 | `ArmType`, `GripperType`, `DegreesOfFreedom`, `JointLimits`, `GripperLimits`, `ControlGains`, `CanChannel`, `ConnectorVersion`, `SdkVersion` |
-| `TeachPositionController` | Phase 1 | `CapturePosition`, `MoveToNamedPosition`, `ListPositions`, `DeletePosition` (positions persisted to disk) |
+| `WaypointMotionController` | Phase 1 | `ExecuteWaypoints` (observable, client-supplied points), `ReadCurrentWaypoint`; `ArmJointCount` |
 | `CartesianController` | **Planned — phase 2** | `GetPose`, `MoveToPose`, `MoveRelativeCartesian` |
 | `TrajectoryController` | **Planned — phase 3** | `ExecuteTrajectory`, `StartRecording`/`StopRecording` (MCAP), `ReplayTrajectory` |
 
@@ -169,7 +169,6 @@ Key configuration values:
 | `control_dt` | `0.005` | control tick, matches i2rt's own loop |
 | `allow_torque_release` | `false` | gates `EmergencyStop` — see Safety |
 | `gripper_limits_override` | `null` (persist after first calibration) | skips boot-time gripper actuation — see Safety |
-| `taught_positions_path` | `positions.json` | where `TeachPositionController` persists named poses |
 
 Prometheus metrics are **not implemented** (planned for phase 3); there is no `metrics_*` key yet.
 

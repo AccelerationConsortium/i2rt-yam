@@ -115,6 +115,22 @@ class WaypointMotionController(sila.Feature):
         # this coroutine resumes and would make progress go backwards.
         await self._proxy.run_path(vectors, lambda fraction: status.update(progress=fraction))
 
+    @sila.UnobservableCommand(errors=[RobotUnavailableError])
+    async def read_current_waypoint(self) -> Waypoint:
+        """
+        Read the arm's current configuration, shaped for :meth:`execute_waypoints`.
+
+        This is how a pose is taught: relax the arm, guide it by hand, read the
+        result, and keep it. The connector does not store it -- i2rt has no
+        notion of a named pose either, so a taught position exists only where
+        its owner puts it.
+
+        Returns:
+            The current configuration, ready to be sent back later.
+        """
+        state = await self._proxy.get_state()
+        return Waypoint(*state.joints, gripper=state.gripper if state.gripper is not None else 0.0)
+
     @sila.UnobservableProperty()
     async def arm_joint_count(self) -> int:
         """
