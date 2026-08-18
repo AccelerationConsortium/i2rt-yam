@@ -1,0 +1,92 @@
+# The gate — runs on every push/PR to main.
+#
+# Covers test tiers 1–4 (contract, unit, simulator, integration; see
+# TEST_PLAN.md). Hardware tiers 5–6 need a physical arm and CAN adapter,
+# which hosted runners do not have; they run on a bench machine and are
+# recorded in docs/yam_acceptance.md. Green here is necessary, never
+# sufficient.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, python: "3.10" } # production target
+          - { os: ubuntu-22.04, python: "3.11" }
+          # macOS (arm64) exists to catch import-time breakage ONLY — there is
+          # no CAN adapter on a hosted runner, so nothing here touches
+          # hardware. It catches the two things that break without one:
+          # the `import mujoco.viewer` -> glfw/GL import path, and gs_usb /
+          # pyusb being importable at all (i2rt imports them but does not
+          # declare them; we declare them ourselves — PLAN.md §2A).
+          - { os: macos-14, python: "3.11" }
+    env:
+      # Credentials for the UniteLabs package index ([[tool.uv.index]]
+      # name = "unitelabs", authenticate = "auto") that serves unitelabs-cdk.
+      # Keep these as repository secrets — never in pyproject.toml.
+      UV_INDEX_UNITELABS_USERNAME: ${{ secrets.UNITELABS_INDEX_USERNAME }}
+      UV_INDEX_UNITELABS_PASSWORD: ${{ secrets.UNITELABS_INDEX_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          version: "0.9.6"
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python }}
+        run: uv python install ${{ matrix.python }}
+
+      # i2rt depends on ruckig==0.15.3, which is sdist-only and compiles from
+      # source — the most likely cause of a first-run red build (CI_PLAN.md §1).
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake
+
+      # libusb backs the gs_usb CAN backend; without it pyusb has no backend.
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install libusb
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      # Headless import smoke test, deliberately its own step BEFORE pytest:
+      # `import mujoco.viewer` pulls in glfw at module scope, so an
+      # environment missing GL libraries fails right here with a linker
+      # error — far more legible as a dedicated step than buried in pytest
+      # collection errors.
+      - name: Headless import smoke test
+        run: uv run --no-sync python -c "import mujoco.viewer; import unitelabs.i2rt_yam"
+
+      - name: Lint
+        run: uv run --no-sync ruff check src tests
+
+      - name: Format
+        run: uv run --no-sync ruff format --check src tests
+
+      # The default pytest run touches no motors on any platform — hardware
+      # tests are opt-in behind explicit flags (TEST_PLAN.md §5) and their
+      # markers skip by default.
+      - name: Test (tiers 1–4)
+        run: uv run --no-sync pytest --cov=src --cov-report=term --cov-report=xml --junit-xml=junit.xml
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.os }}-py${{ matrix.python }}
+          path: coverage.xml
+          retention-days: 7

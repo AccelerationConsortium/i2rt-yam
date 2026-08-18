@@ -1,0 +1,124 @@
+# Upstream drift tracking — weekly, informational, deliberately NON-BLOCKING.
+#
+# We depend on an AC fork of i2rt (AccelerationConsortium/i2rt @
+# macos-gs-usb-support, pinned by SHA — PLAN.md §2A) and on `_`-private i2rt
+# internals (PLAN.md §10 R1). Both are standing obligations this workflow
+# watches: (1) how far the fork has fallen behind upstream, and (2) whether
+# our API assumptions still hold against upstream main, so we learn a rebase
+# will break us BEFORE we attempt one.
+#
+# Nothing in here gates PRs or reddens main. A scheduled job that can fail
+# through no change of ours trains people to ignore CI — so failures are
+# converted into tracking issues instead of red workflow runs.
+name: Upstream drift
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  # Job 1 — is the fork behind upstream?
+  fork-drift:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: i2rt-robotics/i2rt
+      FORK_OWNER: AccelerationConsortium
+      FORK_BRANCH: macos-gs-usb-support
+    steps:
+      - name: Compare fork branch against upstream main
+        id: compare
+        run: |
+          gh api "repos/${UPSTREAM}/compare/main...${FORK_OWNER}:${FORK_BRANCH}" > compare.json
+          behind=$(jq -r '.behind_by' compare.json)
+          ahead=$(jq -r '.ahead_by' compare.json)
+          echo "Fork ${FORK_OWNER}:${FORK_BRANCH} is ahead_by=${ahead}, behind_by=${behind} vs ${UPSTREAM}@main"
+          echo "behind=${behind}" >> "$GITHUB_OUTPUT"
+          echo "ahead=${ahead}" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update tracking issue
+        if: steps.compare.outputs.behind != '0'
+        env:
+          BEHIND: ${{ steps.compare.outputs.behind }}
+          AHEAD: ${{ steps.compare.outputs.ahead }}
+        run: |
+          title="i2rt fork is behind upstream — rebase macos-gs-usb-support"
+          body="Scheduled drift check ($(date -u +%F)): \`${FORK_OWNER}/i2rt@${FORK_BRANCH}\` is **behind upstream \`${UPSTREAM}@main\` by ${BEHIND} commit(s)** (ahead by ${AHEAD}).
+
+          Per PLAN.md §2A: rebase the fork onto upstream main, re-verify the §2A claims, run the tier 1 contract tests against the rebased SHA, then bump the pinned SHA in \`pyproject.toml\` (by SHA, never by branch). See docs/i2rt_integration.md for the full procedure.
+
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+
+  # Job 2 — do our i2rt API assumptions still hold against upstream main?
+  # Installs upstream instead of the pinned fork SHA and runs ONLY the tier 1
+  # contract tests (tests/test_i2rt_contract.py). This is the early-warning
+  # system for the private-API dependency: it tells us a rebase will break
+  # `_has_self_collision` and friends before we attempt one.
+  upstream-contract:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UV_INDEX_UNITELABS_USERNAME: ${{ secrets.UNITELABS_INDEX_USERNAME }}
+      UV_INDEX_UNITELABS_PASSWORD: ${{ secrets.UNITELABS_INDEX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          version: "0.9.6"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.10 # production target
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: Swap in upstream i2rt@main (replaces the pinned fork SHA)
+        run: uv pip install --reinstall "i2rt @ git+https://github.com/i2rt-robotics/i2rt.git@main"
+
+      # continue-on-error keeps the run green: this job reports, it does not
+      # gate. I2RT_CONTRACT_UPSTREAM=1 lets the contract suite skip its
+      # fork-only assertions (the §2A gs_usb backend), which upstream by
+      # definition does not have until the fix is upstreamed.
+      - name: Contract tests against upstream main (tier 1 only)
+        id: contract
+        continue-on-error: true
+        env:
+          I2RT_CONTRACT_UPSTREAM: "1"
+        run: uv run --no-sync pytest tests/test_i2rt_contract.py -v
+
+      - name: Open or update tracking issue on contract failure
+        if: steps.contract.outcome == 'failure'
+        run: |
+          title="i2rt contract broken against upstream main"
+          body="Scheduled drift check ($(date -u +%F)): the tier 1 contract tests **fail against \`i2rt-robotics/i2rt@main\`**. An upstream change has invalidated at least one API assumption we depend on (private members, signature arity, or a pinned behaviour — see docs/i2rt_integration.md).
+
+          A fork rebase onto current upstream will break the connector until the contract is re-established. Read the failing assertions in the run log before planning a rebase or SHA bump.
+
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

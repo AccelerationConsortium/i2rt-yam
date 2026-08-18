@@ -1,0 +1,333 @@
+"""
+Guided setup for taught positions: runs the whole sequence, start to finish.
+
+Automates everything that can be automated -- adapter check, motor check,
+connection, validation, saving -- and stops only where a human is physically
+required: hand-guiding the arm, and confirming the two moments the hardware
+actually moves.
+
+    uv run python scripts/yam_setup.py --channel can0
+    uv run python scripts/yam_setup.py            # simulation, no hardware
+
+Output is a ``positions.json`` the connector reads directly
+(``io.teach.TaughtPositionStore``), replayable with ``scripts/yam_play.py``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import pathlib
+import sys
+import threading
+import time
+
+from i2rt.robots.get_robot import get_yam_robot
+from i2rt.robots.utils import ArmType, GripperType
+
+from unitelabs.i2rt_yam.io import (
+    CollisionChecker,
+    JointVector,
+    LimitValidator,
+    MotionLimits,
+    SimRobotAdapter,
+    TaughtPositionStore,
+    YamError,
+    execute_path,
+)
+
+STEPS = 5
+
+
+def step(number: int, title: str) -> None:
+    print(f"\n\033[1m[{number}/{STEPS}] {title}\033[0m")
+
+
+def ok(message: str) -> None:
+    print(f"  \033[32mok\033[0m   {message}")
+
+
+def warn(message: str) -> None:
+    print(f"  \033[33mwarn\033[0m {message}")
+
+
+def fail(message: str) -> None:
+    print(f"  \033[31mfail\033[0m {message}")
+
+
+def confirm(question: str) -> bool:
+    try:
+        return input(f"  \033[1m{question} [y/N]\033[0m ").strip().lower() in {"y", "yes"}
+    except EOFError:
+        return False
+
+
+def check_adapter(channel: str) -> bool:
+    """Report whether a gs_usb adapter is attached. Always True off macOS."""
+    if sys.platform != "darwin":
+        ok(f"assuming socketcan on {channel} (not macOS)")
+        return True
+    try:
+        from gs_usb.gs_usb import GsUsb
+
+        devices = GsUsb.scan()
+    except Exception as error:  # noqa: BLE001 - any import/USB failure means no adapter
+        fail(f"could not scan for adapters: {error}")
+        return False
+    if not devices:
+        fail("no gs_usb adapter found -- is the CANable plugged in?")
+        return False
+    ok(f"{devices[0]} -> {channel}")
+    return True
+
+
+def check_motors(channel: str, expected: int, rounds: int = 3) -> bool:
+    """
+    Ping each motor, taking the union across rounds.
+
+    A motor that answers even once is present; the gs_usb backend drops frames
+    intermittently on macOS, so a single round under-reports.
+    """
+    from i2rt.motor_drivers.dm_driver import ControlMode, DMSingleMotorCanInterface, MotorType
+
+    ids = list(range(1, expected + 1))
+    seen: set[int] = set()
+    per_round = []
+    interface = DMSingleMotorCanInterface(channel=channel, bustype="socketcan", control_mode=ControlMode.MIT)
+    try:
+        for _ in range(rounds):
+            found = set()
+            for motor_id in ids:
+                try:
+                    interface.motor_on(motor_id, MotorType.DM4310)
+                    interface.motor_off(motor_id)
+                    found.add(motor_id)
+                except Exception:  # noqa: BLE001 - a silent motor is the signal
+                    continue
+            per_round.append(len(found))
+            seen |= found
+            if len(seen) == expected:
+                break
+    finally:
+        interface.close()
+
+    missing = sorted(set(ids) - seen)
+    if missing:
+        fail(f"no response from motor(s) {missing} after {len(per_round)} rounds")
+        return False
+    ok(f"all {expected} motors responded (per round: {per_round})")
+    if min(per_round) < expected:
+        warn("some rounds dropped frames; the gs_usb backend on macOS is lossy under load")
+    return True
+
+
+def teach(robot: object, store: TaughtPositionStore) -> list[str]:
+    """Run the capture loop. Returns the names captured this session, in order."""
+    print("  Move the arm by hand, then type a name and press Enter to capture it.")
+    print("  Commands: <name> capture, 'show' current pose, 'list' all, 'del <name>', 'done' to finish.\n")
+    captured: list[str] = []
+    while True:
+        try:
+            line = input("  capture> ").strip()
+        except EOFError:
+            print()
+            break
+        except KeyboardInterrupt:
+            # Ctrl-C must not tear down the connection: that drops the arm.
+            print("\n  (type 'done' to finish -- the arm stays compliant until then)")
+            continue
+        if not line:
+            # A stray Enter must not end the session; exiting drops the arm.
+            print("    type a name to capture, or 'done' to finish")
+            continue
+        if line in {"done", "quit", "exit"}:
+            break
+        command, _, argument = line.partition(" ")
+        try:
+            if command == "show":
+                print(f"    {_format(_read(robot))}")
+            elif command == "list":
+                for name in store.list_names():
+                    print(f"    {name:<20} {_format(store.get(name))}")
+            elif command == "del":
+                store.delete(argument.strip())
+                if argument.strip() in captured:
+                    captured.remove(argument.strip())
+                print(f"    deleted {argument.strip()!r}")
+            else:
+                vector = _read(robot)
+                store.capture(command, vector)
+                if command not in captured:
+                    captured.append(command)
+                print(f"    captured {command!r}: {_format(vector)}")
+        except (YamError, ValueError) as error:
+            fail(str(error))
+    return captured
+
+
+def release(robot: object, sim: bool) -> None:
+    """
+    Hold gravity compensation until the operator confirms the arm is supported.
+
+    ``MotorChainRobot.close()`` stops the control thread; the motors then hit
+    their 400 ms timeout and drop to damping, which does NOT hold the arm up.
+    So closing the connection makes the arm fall from wherever it is, and every
+    exit path -- normal, Ctrl-C, or error -- goes through this gate first.
+
+    Blocking here is the safe state: the control thread keeps running and the
+    arm keeps holding itself for as long as we wait.
+
+    Args:
+        robot: The robot to release.
+        sim: True in simulation, where there is nothing to fall.
+    """
+    robot.enter_gravity_comp_idle()
+    if not sim:
+        print()
+        warn("The arm is holding itself with gravity compensation RIGHT NOW.")
+        warn("Disconnecting stops that: the motors time out after 400 ms and go")
+        warn("limp, and the arm WILL fall from wherever it is standing.")
+        print("  Move it to a resting position or take its weight before confirming.")
+        while True:
+            try:
+                answer = input("  \033[1mArm supported and safe to go limp? type 'yes'\033[0m ").strip().lower()
+            except EOFError:
+                warn("no terminal to confirm on -- holding for 15 s, support the arm now")
+                time.sleep(15)
+                break
+            except KeyboardInterrupt:
+                print("\n  still holding -- the arm stays up until you type 'yes'")
+                continue
+            if answer == "yes":
+                break
+            print("  still holding gravity comp")
+    try:
+        robot.close()
+    except Exception as error:  # noqa: BLE001 - shutdown must not mask the original failure
+        warn(f"error while closing the connection: {error}")
+
+
+def _read(robot: object) -> JointVector:
+    """Read the current pose as a storable command vector."""
+    # get_joint_pos() returns a live reference, not a copy.
+    vector = JointVector.from_array(robot.get_joint_pos().copy())
+    if vector.gripper is None:
+        return vector
+    # A gripper resting on its calibrated stop reads a hair outside [0, 1]
+    # (-1e-17 at fully closed), which validate_position rejects. The command
+    # space IS [0, 1], so the excursion is measurement noise, not a real target.
+    return dataclasses.replace(vector, gripper=min(1.0, max(0.0, vector.gripper)))
+
+
+def _format(vector: JointVector) -> str:
+    joints = "  ".join(f"{value:+.4f}" for value in vector.joints)
+    return joints if vector.gripper is None else f"{joints}   grip {vector.gripper:.3f}"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--channel", help="CAN interface. Omit to run in simulation.")
+    parser.add_argument("--arm", default="yam", choices=ArmType.available_arms())
+    parser.add_argument("--gripper", default="linear_4310", choices=GripperType.available_grippers())
+    parser.add_argument("--store", type=pathlib.Path, default=pathlib.Path("positions.json"))
+    parser.add_argument("--max-joint-velocity", type=float, default=0.35, help="rad/s for the replay step")
+    args = parser.parse_args()
+
+    sim = args.channel is None
+    channel = args.channel or "can0"
+    arm_type = ArmType.from_string_name(args.arm)
+    gripper_type = GripperType.from_string_name(args.gripper)
+    with_gripper = gripper_type is not GripperType.NO_GRIPPER
+
+    print("\033[1mYAM taught-position setup\033[0m")
+    print(f"  mode: {'SIMULATION' if sim else 'HARDWARE on ' + channel}   store: {args.store}")
+
+    step(1, "CAN adapter")
+    if sim:
+        ok("skipped (simulation)")
+    elif not check_adapter(channel):
+        return 1
+
+    step(2, "Motors")
+    if sim:
+        ok("skipped (simulation)")
+    elif not check_motors(channel, 7 if with_gripper else 6):
+        fail("fix the bus before teaching -- gravity comp reads joint state continuously")
+        return 1
+
+    step(3, "Connect")
+    if not sim:
+        if with_gripper:
+            warn("the gripper will drive closed then open to calibrate its stroke")
+        warn("the arm will go compliant and may settle slightly")
+        if not confirm("Hands clear and arm free to move?"):
+            print("  aborted")
+            return 1
+    robot = get_yam_robot(
+        channel=channel,
+        arm_type=arm_type,
+        gripper_type=gripper_type,
+        zero_gravity_mode=True,
+        sim=sim,
+    )
+    if sim:
+        robot = SimRobotAdapter(robot, arm_type, gripper_type)
+    ok("connected; arm is compliant")
+
+    exit_code = 0
+    try:
+        store = TaughtPositionStore(args.store)
+        if store.list_names():
+            ok(f"existing positions: {', '.join(store.list_names())}")
+
+        step(4, "Teach positions")
+        captured = teach(robot, store)
+        if not captured:
+            warn("nothing captured")
+            return 0
+
+        step(5, "Validate")
+        validator = LimitValidator.from_robot(robot, args.max_joint_velocity)
+        collisions = CollisionChecker.from_robot(robot)
+        if collisions is None:
+            warn("self-collision checking unavailable (no GL?); positions not collision-checked")
+        problems = 0
+        for name in captured:
+            vector = store.get(name)
+            try:
+                validator.validate_position(vector)
+            except YamError as error:
+                fail(f"{name}: {error}")
+                problems += 1
+                continue
+            if collisions is not None and collisions.would_collide(vector):
+                fail(f"{name}: self-collision")
+                problems += 1
+            else:
+                ok(name)
+        if problems:
+            fail(f"{problems} position(s) unsafe to replay; they are saved but fix them before use")
+            return 1
+
+        suffix = "" if sim else f" --channel {channel} --allow-motion"
+        print(f"\n  Saved {len(captured)} position(s) to {args.store}")
+        print(f"  Replay: uv run python scripts/yam_play.py {' '.join(captured)}{suffix}")
+
+        if confirm(f"\n  Replay now{'' if sim else ' ON THE REAL ARM'}?"):
+            start = _read(robot)
+            limits = MotionLimits(max_joint_velocity=args.max_joint_velocity)
+            waypoints = [store.get(name) for name in captured]
+            if execute_path(robot, start, waypoints, limits, threading.Event()):
+                ok("replay complete")
+            else:
+                warn("replay stopped early")
+    except KeyboardInterrupt:
+        print("\n  interrupted")
+        exit_code = 1
+    finally:
+        release(robot, sim)
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
