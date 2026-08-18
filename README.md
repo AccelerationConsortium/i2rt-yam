@@ -122,7 +122,7 @@ brew install libusb
 
 Missing `libusb` is the most likely first-run failure; it presents as:
 
-```
+```text
 usb.core.NoBackendError: No backend available
 ```
 
