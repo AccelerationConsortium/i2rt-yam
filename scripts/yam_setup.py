@@ -122,27 +122,16 @@ def check_motors(channel: str, expected: int, rounds: int = 3) -> bool:
     return True
 
 
-def teach(robot: object, store: TaughtPositionStore, gripper: Gripper) -> list[str]:
+def teach(robot: object, store: TaughtPositionStore) -> list[str]:
     """
     Run the capture loop. Returns the names captured this session, in order.
 
-    The grip is part of every pose, so teaching a grasp means setting the
-    gripper before capturing. That has a consequence worth knowing: commanding
-    the gripper re-commands the arm at its current position, which takes it out
-    of gravity-comp idle and holds it stiff. ``relax`` puts it back -- and
-    releases the gripper with it, since gravity-comp idle zeroes every gain.
-
-    So a grasp pose is taught in this order: relax, hand-guide onto the object,
-    ``close``, capture, ``relax`` to move on.
+    The gripper value captured here is whatever the jaws are physically resting
+    at -- gravity-comp idle zeroes their gains, so it measures the object rather
+    than commanding a grip. Preload is applied to the store afterwards.
     """
     print("  Move the arm by hand, then type a name and press Enter to capture it.")
-    print("  Poses:   <name> capture, 'show' current pose, 'list' all, 'del <name>'")
-    if gripper.is_attached:
-        print("  Gripper: 'open', 'close', 'grip <0..1>'  (0 = closed, 1 = open)")
-        print("  Then:    'relax' to make the arm hand-guidable again, 'done' to finish")
-        print("  Teaching a grasp: relax -> position by hand -> close -> <name> -> relax\n")
-    else:
-        print("  Then:    'done' to finish\n")
+    print("  Commands: <name> capture, 'show' current pose, 'list' all, 'del <name>', 'done' to finish.\n")
     captured: list[str] = []
     while True:
         try:
@@ -172,21 +161,6 @@ def teach(robot: object, store: TaughtPositionStore, gripper: Gripper) -> list[s
                 if argument.strip() in captured:
                     captured.remove(argument.strip())
                 print(f"    deleted {argument.strip()!r}")
-            elif command in {"open", "close", "grip"}:
-                if command == "grip":
-                    opening = float(argument)
-                else:
-                    opening = 1.0 if command == "open" else 0.0
-                # GripperForceLimiter bounds the applied force, so closing on
-                # an object stalls gently instead of crushing it.
-                gripper.set_opening(opening)
-                time.sleep(0.5)
-                print(f"    gripper -> {opening:.3f} (now {gripper.get_opening():.3f}); arm is HELD, 'relax' to free it")
-            elif command == "relax":
-                # Zeroes every gain, so the arm becomes hand-guidable -- and
-                # the gripper lets go of whatever it is holding.
-                robot.enter_gravity_comp_idle()
-                print("    arm compliant; gripper released")
             else:
                 vector = _read(robot)
                 store.capture(command, vector)

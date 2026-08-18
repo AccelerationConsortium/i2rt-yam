@@ -163,7 +163,7 @@ Key configuration values:
 | `zero_gravity_mode` | `true` | start compliant |
 | `enable_auto_recovery` | `false` | i2rt default is fail-fast |
 | `collision_checking` | `true` | **self**-collision only — see Safety |
-| `max_joint_velocity` | **required, no default** | rad/s; enforced pre-flight and per control tick |
+| `max_joint_velocity` | **required, no default** | rad/s; enforced pre-flight and per control tick. Non-finite values are rejected |
 | `home_position` | `null` | joint pose used by `Home` |
 | `default_move_duration_s` | `2.0` | |
 | `control_dt` | `0.005` | control tick, matches i2rt's own loop |

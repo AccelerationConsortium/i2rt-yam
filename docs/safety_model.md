@@ -48,7 +48,9 @@ Note that this limit is the **only** rate limit in the entire stack. Setting it 
 
 `io/safety.py`'s `CollisionChecker` runs the check directly against the MuJoCo model i2rt built for this arm and gripper (`robot.xml_path`), using public `mujoco` API. It is the same algorithm i2rt uses internally, and `tests/io/test_collision_equivalence.py` holds the two implementations to identical verdicts across sampled configurations (see [`i2rt_integration.md`](./i2rt_integration.md)).
 
-What it does: run a MuJoCo forward pass on the candidate configuration and report whether any two links of the *arm itself* would be in contact. The connector runs it as a pre-flight gate before commanding a target (and per interpolation tick, which is stricter than i2rt's own loop, which checks only on target change).
+What it does: run a MuJoCo forward pass on a candidate configuration and report whether any two links of the *arm itself* would be in contact. The connector sweeps the **entire straight-line path** from the current pose to the target through this check at pre-flight, sampling every 0.02 rad of the largest joint delta, and refuses the move if any sample collides.
+
+Sweeping is not optional. Unlike joint limits — a convex box, where a line between two valid points stays valid — the collision-free set is not convex. An earlier version checked only the target, and a move between two individually-clear poses was measured driving the arm through itself for 79 of 101 sampled points along its path. `tests/io/test_safety_regressions.py` pins that exact pair.
 
 What it deliberately skips — the same contact filtering i2rt applies:
 
