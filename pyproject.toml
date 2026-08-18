@@ -193,6 +193,12 @@ packages = ["src/unitelabs"]
 [tool.uv]
 default-groups = "all"
 prerelease = "if-necessary"
+# i2rt depends on ruckig 0.15.3, which publishes only an sdist and so compiles
+# from source on any cold install. Its build fails under scikit-build-core >= 0.10
+# ("Use build.targets instead of cmake.targets"). i2rt carries this same
+# constraint, but `[tool.uv]` is project-level and NOT inherited from a
+# dependency, so we must repeat it here or CI cannot install.
+build-constraint-dependencies = ["scikit-build-core<0.10"]
 
 [[tool.uv.index]]
 name = "unitelabs"
