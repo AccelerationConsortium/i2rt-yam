@@ -28,13 +28,14 @@ import numpy as np
 from i2rt.robots.get_robot import get_yam_robot
 from i2rt.robots.utils import ArmType, GripperType
 
+from yam_store import TaughtPositionStore
+
 from unitelabs.i2rt_yam.io import (
     CollisionChecker,
     JointVector,
     LimitValidator,
     MotionLimits,
     SimRobotAdapter,
-    TaughtPositionStore,
     YamError,
     execute_path,
 )
