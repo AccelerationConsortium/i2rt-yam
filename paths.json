@@ -27,10 +27,10 @@
       "steps": [
         "approach_ot2",
         "safe_pass_ot2",
-        "ot2_approach_b",
+        "ot2_good_approach_b",
         "ot2_good_pick_b_open",
         "ot2_good_pick_b",
-        "ot2_post_pick_b",
+        "ot2_good_post_pick_b",
         "post_safe_pass_ot2",
         "safe_rotate_ot2",
         "safe_approach_flex",
