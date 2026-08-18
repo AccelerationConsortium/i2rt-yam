@@ -23,6 +23,8 @@ import sys
 import threading
 import time
 
+import numpy as np
+
 from i2rt.robots.get_robot import get_yam_robot
 from i2rt.robots.utils import ArmType, GripperType
 
@@ -38,6 +40,9 @@ from unitelabs.i2rt_yam.io import (
 )
 
 STEPS = 5
+
+GRIP_PRELOAD = 0.834
+"""Jaw width commanded when gripping: 80.1 mm on the 96 mm stroke."""
 
 
 def step(number: int, title: str) -> None:
@@ -122,6 +127,45 @@ def check_motors(channel: str, expected: int, rounds: int = 3) -> bool:
     return True
 
 
+def hold_gripper(robot: object, opening: float) -> None:
+    """
+    Hold the gripper closed while leaving the arm hand-guidable.
+
+    Needed to teach a pose while carrying something. The two ready-made modes
+    are both all-or-nothing: ``enter_gravity_comp_idle()`` zeroes every gain, so
+    the jaws drop whatever they hold, and ``Gripper.set_opening()`` re-commands
+    the arm at its current position, so the arm goes stiff.
+
+    ``command_joint_state`` takes per-joint gain arrays, so the two can be
+    separated: the arm gets zero kp with its gravity-comp kd -- the same gains
+    ``enter_gravity_comp_idle`` applies -- while the gripper keeps its normal
+    control gains. Gravity compensation itself is added in
+    ``MotorChainRobot.update`` regardless of the commands, so the arm still
+    holds itself up, and ``GripperForceLimiter`` still bounds the grip force.
+
+    Args:
+        robot: The robot to command.
+        opening: Gripper target, 0.0 closed to 1.0 open.
+    """
+    info = robot.get_robot_info()
+    index = info["gripper_index"]
+    if index is None:
+        message = "No gripper fitted."
+        raise ValueError(message)
+    control_kp = np.asarray(info["kp"], dtype=float)
+    control_kd = np.asarray(info["kd"], dtype=float)
+    # SimRobotAdapter's info dict omits grav_comp_kd; zero damping there still
+    # leaves the arm compliant, just undamped.
+    idle_kd = info.get("grav_comp_kd")
+    kd = np.zeros(len(control_kp)) if idle_kd is None else np.asarray(idle_kd, dtype=float).copy()
+    kp = np.zeros(len(control_kp))
+    kp[index] = control_kp[index]
+    kd[index] = control_kd[index]
+    pos = np.asarray(robot.get_joint_pos(), dtype=float).copy()
+    pos[index] = opening
+    robot.command_joint_state({"pos": pos, "vel": np.zeros_like(pos), "kp": kp, "kd": kd})
+
+
 def teach(robot: object, store: TaughtPositionStore) -> list[str]:
     """
     Run the capture loop. Returns the names captured this session, in order.
@@ -131,7 +175,10 @@ def teach(robot: object, store: TaughtPositionStore) -> list[str]:
     than commanding a grip. Preload is applied to the store afterwards.
     """
     print("  Move the arm by hand, then type a name and press Enter to capture it.")
-    print("  Commands: <name> capture, 'show' current pose, 'list' all, 'del <name>', 'done' to finish.\n")
+    print("  Poses:   <name> capture, 'show' current pose, 'list' all, 'del <name>'")
+    print("  Carry:   'hold [0..1]' grip while keeping the arm hand-guidable, 'relax' to let go")
+    print("  Then:    'done' to finish")
+    print("  To teach a pose while carrying: squeeze jaws on, 'hold', guide the arm, capture, 'relax'\n")
     captured: list[str] = []
     while True:
         try:
@@ -161,12 +208,28 @@ def teach(robot: object, store: TaughtPositionStore) -> list[str]:
                 if argument.strip() in captured:
                     captured.remove(argument.strip())
                 print(f"    deleted {argument.strip()!r}")
+            elif command == "hold":
+                opening = float(argument) if argument.strip() else GRIP_PRELOAD
+                hold_gripper(robot, opening)
+                time.sleep(0.5)
+                actual = robot.get_observations()["gripper_pos"][0]
+                print(f"    holding at {opening * 96:.1f} mm (now {actual * 96:.1f} mm); arm still hand-guidable")
+            elif command == "relax":
+                robot.enter_gravity_comp_idle()
+                print("    all gains zero: arm compliant, gripper RELEASED")
             else:
+                # "capture <name>" is the natural thing to type, and without
+                # this the pose would be stored under the literal name
+                # "capture" with the real name silently discarded.
+                name = argument.strip() if command == "capture" else line
+                if not name:
+                    print("    usage: capture <name>, or just type the name")
+                    continue
                 vector = _read(robot)
-                store.capture(command, vector)
-                if command not in captured:
-                    captured.append(command)
-                print(f"    captured {command!r}: {_format(vector)}")
+                store.capture(name, vector)
+                if name not in captured:
+                    captured.append(name)
+                print(f"    captured {name!r}: {_format(vector)}")
         except (YamError, ValueError) as error:
             fail(str(error))
     return captured

@@ -135,7 +135,13 @@ async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.Asy
 
     # Imported here so `io` (and therefore i2rt/mujoco) is not pulled in until
     # the app is actually built, keeping `import unitelabs.i2rt_yam` cheap.
-    from .features import ArmMotionController, GripperController, RobotInformation, TeachPositionController
+    from .features import (
+        ArmMotionController,
+        GripperController,
+        WaypointMotionController,
+        RobotInformation,
+        TeachPositionController,
+    )
 
     log.info(
         "Starting I2RT YAM connector v%s (simulator=%s, arm=%s, gripper=%s, channel=%s)",
@@ -162,6 +168,7 @@ async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.Asy
         app.register(GripperController(proxy, default_move_duration_s=config.default_move_duration_s))
         app.register(RobotInformation(proxy, can_channel=config.can_channel, connector_version=__version__))
         app.register(TeachPositionController(proxy, store))
+        app.register(WaypointMotionController(proxy))
 
         if not config.allow_torque_release:
             log.info("EmergencyStop is disabled (allow_torque_release=false); Halt holds position instead.")
