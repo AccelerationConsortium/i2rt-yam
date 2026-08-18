@@ -77,6 +77,7 @@ Four commands, four very different outcomes. Choose deliberately:
 | `Relax` | Goes compliant, **holds against gravity** (gravity-comp idle) | Powered, compliant | Hand-guiding, teaching positions | Command a move to resume |
 | `EmergencyStop` | Releases all joint torque — **the arm falls under gravity** | Torque released | Last resort only. Not a substitute for a hardware e-stop | **`Recover` is required.** Nothing else restores control |
 | `Recover` | Restores saved control gains, enters gravity-comp idle | Powered, compliant | After `EmergencyStop`, always | Ready |
+| *(connector shutdown)* | Releases torque — **the arm falls** | Torque released | Not a command. Happens on Ctrl-C, SIGTERM, restart, crash | Restart the connector |
 
 `EmergencyStop` is gated behind the `allow_torque_release` config key and **disabled by default**: it calls i2rt's `zero_torque_mode`, which persistently zeroes the control gains — without `Recover` the arm stays limp and every subsequent move command silently does nothing. Do not send `EmergencyStop` unless the arm falling from its current pose is acceptable, or it is cradled.
 
@@ -87,6 +88,42 @@ needs to know whether a move completed must compare the final progress against
 1.0, or read `JointPositions` and check it reached the target. This is inherited
 from the motion layer's preemption model and applies to every observable move
 command.
+
+### ⚠ Shutting down the connector drops the arm
+
+**Stopping the connector releases all joint torque and the arm falls under
+gravity from wherever it is.** This is not a safety feature and there is no
+confirmation: it happens on `Ctrl-C`, on `SIGTERM`, on a `systemd` restart, on
+a deploy, on an OOM kill, and on any unhandled crash.
+
+The cause is i2rt's own shutdown. `MotorChainRobot.close()` — "safely close the
+robot by setting all torques to zero" — stops the control thread and closes the
+motor chain, and the connector calls it whenever `create_app` unwinds. There is
+no state in which closing leaves the arm held.
+
+This matters more for a connector than for a script. A script is run by someone
+standing at the bench; a service is restarted by machinery, at times nobody
+chose, possibly holding labware.
+
+**Until this is addressed, treat connector shutdown as an operational hazard:**
+
+- Do not stop the connector while the arm is extended, loaded, or over anything
+  that a fall would damage. Send the arm to a low, safe pose first.
+- Assume any restart — including an automatic one — drops the arm. If the
+  deployment can restart unattended, the arm must be able to fall harmlessly
+  from any pose a workflow leaves it in, or be mechanically supported.
+- `Relax` is **not** a safe parking state for shutdown. It holds against
+  gravity only while the connector is running.
+
+The bench scripts guard this deliberately: `scripts/yam_play.py` calls
+`release()` in its `finally` and gates it behind a confirmation prompt, with
+the comment *"close() stops the control thread and the arm falls."* The
+connector has no equivalent gate.
+
+Options under consideration, none yet implemented: move to a configured
+shutdown pose before closing; require an explicit shutdown command; or accept
+the behaviour and require mechanical support in every deployment. Each trades
+differently, and moving an arm during shutdown carries its own risk.
 
 ### What moves on startup
 

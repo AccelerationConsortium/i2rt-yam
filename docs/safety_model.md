@@ -98,3 +98,25 @@ i2rt's own watchdogs (motor-chain liveness, runtime joint-limit re-check, the >2
 | Recovery from torque release | connector | yes (`Recover`) |
 | Control-thread health reporting | connector | yes |
 | Physical e-stop | the lab | **not part of this stack** |
+
+## Shutdown releases torque
+
+`MotorChainRobot.close()` sets all torques to zero — that is its documented
+purpose — and `RobotProxy.close()` calls it whenever the app unwinds. So every
+connector shutdown drops the arm, including ones nobody initiated: SIGTERM, a
+systemd restart, a crash.
+
+This is the one hazard in this document that is **not** mitigated anywhere in
+the connector. It is listed here so the omission is deliberate and visible
+rather than discovered.
+
+Why it is not simply fixed: there is no closing sequence that leaves the arm
+held, because holding requires a live control loop. The realistic choices are
+to move the arm somewhere safe before closing (which means moving an arm during
+shutdown, with its own failure modes), to refuse shutdown outside a safe pose
+(awkward for a service, and unenforceable against SIGKILL), or to require
+mechanical support. That is a deployment decision, not a code one, and it
+should be made explicitly for each cell.
+
+`Relax` does not help: gravity compensation is active control and stops with
+the process.

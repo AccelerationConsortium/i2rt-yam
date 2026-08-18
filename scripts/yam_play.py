@@ -23,13 +23,14 @@ import threading
 from i2rt.robots.utils import ArmType, GripperType
 from yam_setup import check_transits, confirm, connect, release
 
+from yam_store import TaughtPositionStore
+
 from unitelabs.i2rt_yam.io import (
     CollisionChecker,
     JointVector,
     LimitValidator,
     MotionLimits,
     SimRobotAdapter,
-    TaughtPositionStore,
     YamError,
     execute_path,
 )

@@ -31,7 +31,9 @@ import sys
 from i2rt.robots.get_robot import get_yam_robot
 from i2rt.robots.utils import ArmType, GripperType
 
-from unitelabs.i2rt_yam.io import KinematicsEngine, TaughtPositionStore, YamError
+from yam_store import TaughtPositionStore
+
+from unitelabs.i2rt_yam.io import KinematicsEngine, YamError
 
 
 def main() -> int:
