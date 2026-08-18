@@ -165,6 +165,38 @@ def teach(robot: object, store: TaughtPositionStore) -> list[str]:
     return captured
 
 
+def connect(attempts: int = 3, **kwargs: object) -> object:
+    """
+    Build the robot, retrying the motor handshake on transient CAN failures.
+
+    ``get_yam_robot`` fails fast: one unanswered motor during
+    ``DMChainCanInterface._motor_on`` aborts construction. On the macOS gs_usb
+    backend frames drop often enough that this fires on a healthy arm, with a
+    different motor ID each time. Retrying distinguishes that from a genuinely
+    absent motor, which fails on the same ID every attempt.
+
+    Args:
+        attempts: How many times to try before giving up.
+        **kwargs: Passed through to ``get_yam_robot``.
+
+    Returns:
+        The constructed robot.
+
+    Raises:
+        AssertionError: If every attempt fails.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return get_yam_robot(**kwargs)
+        except AssertionError as error:
+            if attempt == attempts:
+                fail(f"handshake failed {attempts} times; last: {error}")
+                raise
+            warn(f"handshake attempt {attempt}/{attempts} failed ({error}); retrying")
+            time.sleep(1.0)
+    raise AssertionError  # unreachable; satisfies the type checker
+
+
 def release(robot: object, sim: bool) -> None:
     """
     Hold gravity compensation until the operator confirms the arm is supported.
@@ -263,7 +295,7 @@ def main() -> int:
         if not confirm("Hands clear and arm free to move?"):
             print("  aborted")
             return 1
-    robot = get_yam_robot(
+    robot = connect(
         channel=channel,
         arm_type=arm_type,
         gripper_type=gripper_type,

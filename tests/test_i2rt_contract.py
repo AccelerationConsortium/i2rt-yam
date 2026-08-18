@@ -164,6 +164,7 @@ class TestJointLimitWidening:
         joint_limits = sim_robot.get_robot_info()["joint_limits"]
         assert joint_limits[1][0] == pytest.approx(-0.15)
 
+
 class TestSimRobotDivergence:
     """Finding 10 / PLAN.md section 2: SimRobot is not API-compatible with MotorChainRobot.
 
