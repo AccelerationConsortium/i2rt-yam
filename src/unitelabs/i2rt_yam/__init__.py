@@ -12,12 +12,11 @@ import contextlib
 import dataclasses
 import logging
 import os
-import pathlib
 from importlib.metadata import version
 
 from unitelabs.cdk import Connector, ConnectorBaseConfig, SiLAServerConfig
 
-from .io import RobotProxy, TaughtPositionStore
+from .io import RobotProxy
 
 __version__ = version("unitelabs-i2rt-yam")
 
@@ -82,9 +81,6 @@ class I2rtYamConfig(ConnectorBaseConfig):
     gripper_limits_override: list[float] | None = None
     """``[closed, open]``. Set from a previous calibration to skip boot-time gripper actuation."""
 
-    taught_positions_path: str = "positions.json"
-    """Where ``TeachPositionController`` persists named poses."""
-
 
 def _apply_env_overrides(config: I2rtYamConfig) -> None:
     """
@@ -140,7 +136,6 @@ async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.Asy
         GripperController,
         WaypointMotionController,
         RobotInformation,
-        TeachPositionController,
     )
 
     log.info(
@@ -155,7 +150,6 @@ async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.Asy
     app = Connector(config)
     proxy = await RobotProxy.create(config)
     try:
-        store = TaughtPositionStore(pathlib.Path(config.taught_positions_path))
         home = tuple(config.home_position) if config.home_position else None
 
         app.register(
@@ -167,7 +161,6 @@ async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.Asy
         )
         app.register(GripperController(proxy, default_move_duration_s=config.default_move_duration_s))
         app.register(RobotInformation(proxy, can_channel=config.can_channel, connector_version=__version__))
-        app.register(TeachPositionController(proxy, store))
         app.register(WaypointMotionController(proxy))
 
         if not config.allow_torque_release:

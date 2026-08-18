@@ -323,9 +323,11 @@ Motor temperature (`temp_mos`/`temp_rotor`, in every `JointStates`) needs `robot
 
 From `get_robot_info()`, with sim fallbacks (§2): `ArmType`, `GripperType`, `DegreesOfFreedom`, `JointLimits`, `GripperLimits`, `ControlGains`, `CanChannel`, `ConnectorVersion`, `SdkVersion`.
 
-### `TeachPositionController` — phase 1 (new, per review)
+### `WaypointMotionController` — phase 1
 
-`CapturePosition(name)` (record current joints while hand-guided in `Relax`), `MoveToNamedPosition(name)`, `ListPositions`, `DeletePosition`, persisted to disk. This is the workflow a lab user needs *first* — hand-guide, capture, replay — and rev 2 omitted it entirely in favour of raw joint vectors.
+`ExecuteWaypoints(waypoints)` runs a client-supplied sequence; `ReadCurrentWaypoint` returns the live pose in the same shape.
+
+**The connector stores nothing.** An earlier design had the connector persist named poses and paths, which was wrong on two counts: it put the client's data behind an API that could not version or back it up, and it invented durable state for a device that has none — i2rt itself has no named-pose concept, only live encoder reads and MCAP trajectory recording. Teaching is therefore: relax, hand-guide, read the pose, keep it wherever its owner keeps things, send it back to replay.
 
 ### `CartesianController` — phase 2
 
@@ -355,7 +357,6 @@ From `get_robot_info()`, with sim fallbacks (§2): `ArmType`, `GripperType`, `De
 | `control_dt` | `0.005` | matches i2rt's `_control_loop` |
 | `allow_torque_release` | `false` | gates `EmergencyStop` |
 | `gripper_limits_override` | **persisted** | avoids re-actuating the gripper every boot (§9.8) |
-| `taught_positions_path` | `positions.json` | where taught poses persist |
 
 All keys accept a `YAM_`-prefixed environment override. Prometheus metrics remain phase 3 and are not yet a config key.
 

@@ -94,3 +94,26 @@ class TestRealTaughtWorkflow:
         expected = sequence[-1]
         for index, value in enumerate((expected.joint1, expected.joint2, expected.joint3)):
             assert final.joints[index] == pytest.approx(value, abs=0.05)
+
+
+class TestTeachRoundTrip:
+    """Read a pose, keep it client-side, send it back -- no connector state."""
+
+    async def test_read_current_waypoint_matches_the_arm(self, waypoints, proxy):
+        await waypoints.execute_waypoints([_point((0.2, 0.1, 0.0, 0.0, 0.0, 0.0))], status=FakeStatus())
+        read = await waypoints.read_current_waypoint()
+        state = await proxy.get_state()
+        assert read.joint1 == pytest.approx(state.joints[0], abs=1e-6)
+        assert read.gripper == pytest.approx(state.gripper, abs=1e-6)
+
+    async def test_round_trip_returns_the_arm_to_the_read_pose(self, waypoints, proxy):
+        """The whole teach workflow, with the pose living only in this test."""
+        await waypoints.execute_waypoints([_point((0.25, 0.15, 0.0, 0.0, 0.0, 0.0))], status=FakeStatus())
+        remembered = await waypoints.read_current_waypoint()  # client keeps this
+
+        await waypoints.execute_waypoints([_point((-0.2, 0.3, 0.0, 0.0, 0.0, 0.0))], status=FakeStatus())
+        await waypoints.execute_waypoints([remembered], status=FakeStatus())
+
+        final = await proxy.get_state()
+        assert final.joints[0] == pytest.approx(remembered.joint1, abs=0.05)
+        assert final.joints[1] == pytest.approx(remembered.joint2, abs=0.05)

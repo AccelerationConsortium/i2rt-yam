@@ -1,11 +1,18 @@
 """
-Named taught positions, persisted to disk.
+Taught-position store for the bench scripts.
 
-The lab workflow this serves: put the arm in relax (gravity-comp) mode, guide
-it by hand to a deck position, capture the joint readout under a name, and
-replay that name later — across connector restarts. This module owns only the
-store; reading the pose to capture and moving to a retrieved pose are the
-robot proxy's job.
+The connector is deliberately stateless -- ``WaypointMotionController`` takes the
+poses it is given and keeps nothing -- so persistence is the caller's job. These
+scripts are that caller, and this is where their poses live.
+
+The on-disk format is unchanged from the store that used to sit in
+``io/teach.py``, so existing ``positions.json`` files keep working:
+
+    {"version": 1, "positions": {"home": {"joints": [j1..j6], "gripper": 0.0}}}
+
+Six arm joints in radians; the gripper, when fitted, normalized to ``[0, 1]``.
+That is the space ``get_joint_pos()`` reports in and ``command_joint_pos()``
+accepts, so captured poses replay without conversion.
 """
 
 from __future__ import annotations
@@ -17,29 +24,21 @@ import tempfile
 import threading
 from pathlib import Path
 
-from ._errors import UnknownPositionError, YamError
-from ._types import JointVector
+from unitelabs.i2rt_yam.io import JointVector, UnknownPositionError, YamError
 
 _STORE_VERSION = 1
 
 _NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}$")
-"""
-Names are only ever dict keys, but they show up in SiLA calls, log lines, and
-the JSON file, so they are validated defensively: printable, bounded, and with
-no path-separator characters that could read as traversal if a future change
-ever does turn them into file names.
-"""
+"""Printable, bounded, and free of path separators."""
 
 
 class TaughtPositionStore:
     """
     A JSON-backed store of named joint configurations.
 
-    Writes are atomic (temp file + ``os.replace`` in the same directory), so a
-    crash mid-save leaves the previous file intact rather than a truncated
-    one. All methods are thread-safe behind a single lock; the in-memory dict
-    is authoritative after construction, so external edits to the file while
-    the connector runs are overwritten on the next capture/delete.
+    Writes are atomic (temp file plus ``os.replace`` in the same directory), so
+    an interrupted save leaves the previous file intact rather than a truncated
+    one. Thread-safe behind a single lock.
     """
 
     def __init__(self, path: str | Path) -> None:
@@ -58,15 +57,19 @@ class TaughtPositionStore:
 
         Args:
             name: The name to store it under.
-            position: The configuration to store, typically the current joint
-                readout after hand-guiding.
+            position: The configuration to store.
 
         Raises:
-            ValueError: If the name is empty, too long, or contains
-                characters outside letters, digits, space, ``_ . -``.
+            ValueError: If the name is empty, too long, or contains characters
+                outside letters, digits, space, ``_ . -``.
             YamError: If the store file cannot be written.
         """
-        _validate_name(name)
+        if not _NAME_PATTERN.fullmatch(name):
+            message = (
+                f"Invalid position name {name!r}: use 1-64 characters from letters, digits, space, '_', '.', '-', "
+                "starting with a letter or digit."
+            )
+            raise ValueError(message)
         with self._lock:
             self._positions[name] = position
             self._save()
@@ -123,9 +126,9 @@ class TaughtPositionStore:
         """
         Read the store file, tolerating absence but not corruption.
 
-        A missing file is a normal first boot. A present-but-unreadable file
-        is NOT silently treated as empty: doing so would clobber every taught
-        position on the next capture, which for a lab user is data loss.
+        A missing file is a normal first run. A present-but-unreadable file is
+        NOT treated as empty: that would let the next capture overwrite every
+        taught position, which is data loss.
 
         Returns:
             The parsed positions.
@@ -142,7 +145,7 @@ class TaughtPositionStore:
             raise YamError(message) from error
         try:
             document = json.loads(raw)
-            positions = {
+            return {
                 str(name): JointVector(
                     joints=tuple(float(value) for value in entry["joints"]),
                     gripper=None if entry.get("gripper") is None else float(entry["gripper"]),
@@ -151,11 +154,10 @@ class TaughtPositionStore:
             }
         except (KeyError, TypeError, ValueError) as error:
             message = (
-                f"Taught-position store {self._path} is corrupt ({error}); refusing to start with an "
-                "empty store because the next capture would overwrite it. Fix or move the file."
+                f"Taught-position store {self._path} is corrupt ({error}); refusing to start with an empty "
+                "store because the next capture would overwrite it. Fix or move the file."
             )
             raise YamError(message) from error
-        return positions
 
     def _save(self) -> None:
         """
@@ -173,9 +175,6 @@ class TaughtPositionStore:
         }
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            # Write-then-rename in the same directory: os.replace is atomic on
-            # POSIX, so readers see either the old file or the new, never a
-            # torn write.
             descriptor, temporary = tempfile.mkstemp(dir=self._path.parent, prefix=self._path.name, suffix=".tmp")
             try:
                 with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
@@ -187,12 +186,3 @@ class TaughtPositionStore:
         except OSError as error:
             message = f"Cannot write taught-position store {self._path}: {error}."
             raise YamError(message) from error
-
-
-def _validate_name(name: str) -> None:
-    if not _NAME_PATTERN.fullmatch(name):
-        message = (
-            f"Invalid position name {name!r}: use 1-64 characters from letters, digits, space, '_', '.', '-', "
-            "starting with a letter or digit."
-        )
-        raise ValueError(message)

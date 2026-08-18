@@ -30,7 +30,6 @@ from .motion import MotionLimits, RobotLike, check_within_limits, execute_path, 
 from .robot_proxy import RobotProxy, RobotProxyConfig
 from .safety import CollisionChecker, LimitValidator, load_raw_joint_limits
 from .simulator_compat import SimRobotAdapter
-from .teach import TaughtPositionStore
 
 __all__ = [
     "N_ARM_JOINTS",
@@ -57,7 +56,6 @@ __all__ = [
     "RobotProxyConfig",
     "RobotUnavailableError",
     "SimRobotAdapter",
-    "TaughtPositionStore",
     "TorqueReleaseNotAllowedError",
     "TorqueReleasedError",
     "UnknownPositionError",
