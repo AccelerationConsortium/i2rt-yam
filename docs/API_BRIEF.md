@@ -59,7 +59,7 @@ Produces FQI `ca.accelerationconsortium/robots/ProbeController/v1`.
 | `constraints.Unit.Component(...)` | `constraints.UnitComponent(...)` (top level) |
 | `constraints.Unit.SI.KILOGRAM` | `constraints.SIUnit.KILOGRAM` (top level) |
 | — | `SIUnit` has **only** `DIMENSIONLESS, METER, KILOGRAM, SECOND, AMPERE, KELVIN, MOLE, CANDELA`. **There is no RADIAN** — radians are dimensionless; use `SIUnit.DIMENSIONLESS`. |
-| — | `sila.ExecutionMode` = `PARALLEL | QUEUED | SINGLE`. Use `SINGLE` on motion commands. |
+| — | `sila.ExecutionMode` = `PARALLEL | QUEUED | SINGLE`. Use`SINGLE` on motion commands. |
 
 Other verified exports: `sila.Feature, ObservableCommand, UnobservableCommand,
 ObservableProperty, UnobservableProperty, Status, Intermediate, Stream,

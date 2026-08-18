@@ -227,6 +227,3 @@ config.yml
 
 # Log files
 logs/connector.log*
-
-# Taught positions are runtime state, not source (see TeachPositionController).
-positions.json
