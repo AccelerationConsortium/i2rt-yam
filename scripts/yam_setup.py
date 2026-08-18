@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import math
 import pathlib
 import sys
 import threading
@@ -121,10 +122,27 @@ def check_motors(channel: str, expected: int, rounds: int = 3) -> bool:
     return True
 
 
-def teach(robot: object, store: TaughtPositionStore) -> list[str]:
-    """Run the capture loop. Returns the names captured this session, in order."""
+def teach(robot: object, store: TaughtPositionStore, gripper: Gripper) -> list[str]:
+    """
+    Run the capture loop. Returns the names captured this session, in order.
+
+    The grip is part of every pose, so teaching a grasp means setting the
+    gripper before capturing. That has a consequence worth knowing: commanding
+    the gripper re-commands the arm at its current position, which takes it out
+    of gravity-comp idle and holds it stiff. ``relax`` puts it back -- and
+    releases the gripper with it, since gravity-comp idle zeroes every gain.
+
+    So a grasp pose is taught in this order: relax, hand-guide onto the object,
+    ``close``, capture, ``relax`` to move on.
+    """
     print("  Move the arm by hand, then type a name and press Enter to capture it.")
-    print("  Commands: <name> capture, 'show' current pose, 'list' all, 'del <name>', 'done' to finish.\n")
+    print("  Poses:   <name> capture, 'show' current pose, 'list' all, 'del <name>'")
+    if gripper.is_attached:
+        print("  Gripper: 'open', 'close', 'grip <0..1>'  (0 = closed, 1 = open)")
+        print("  Then:    'relax' to make the arm hand-guidable again, 'done' to finish")
+        print("  Teaching a grasp: relax -> position by hand -> close -> <name> -> relax\n")
+    else:
+        print("  Then:    'done' to finish\n")
     captured: list[str] = []
     while True:
         try:
@@ -154,6 +172,21 @@ def teach(robot: object, store: TaughtPositionStore) -> list[str]:
                 if argument.strip() in captured:
                     captured.remove(argument.strip())
                 print(f"    deleted {argument.strip()!r}")
+            elif command in {"open", "close", "grip"}:
+                if command == "grip":
+                    opening = float(argument)
+                else:
+                    opening = 1.0 if command == "open" else 0.0
+                # GripperForceLimiter bounds the applied force, so closing on
+                # an object stalls gently instead of crushing it.
+                gripper.set_opening(opening)
+                time.sleep(0.5)
+                print(f"    gripper -> {opening:.3f} (now {gripper.get_opening():.3f}); arm is HELD, 'relax' to free it")
+            elif command == "relax":
+                # Zeroes every gain, so the arm becomes hand-guidable -- and
+                # the gripper lets go of whatever it is holding.
+                robot.enter_gravity_comp_idle()
+                print("    arm compliant; gripper released")
             else:
                 vector = _read(robot)
                 store.capture(command, vector)
@@ -163,6 +196,55 @@ def teach(robot: object, store: TaughtPositionStore) -> list[str]:
         except (YamError, ValueError) as error:
             fail(str(error))
     return captured
+
+
+WRIST_JOINT = 6
+"""1-indexed roll axis. A parallel gripper is symmetric about it, so a pose
+taught with the wrist the other way round looks identical on the bench."""
+
+
+def check_transits(
+    names: list[str],
+    waypoints: list[JointVector],
+    threshold: float = 2.5,
+) -> tuple[list[str], list[str]]:
+    """
+    Inspect the sweep between consecutive waypoints, which nothing else checks.
+
+    ``LimitValidator`` and ``CollisionChecker`` both test waypoints only.
+    Interpolation is linear in joint space, so a segment can sweep an arm
+    through somewhere neither endpoint reveals -- and both endpoints pass.
+
+    Two findings are distinguished. A large delta on any joint is worth seeing
+    but is often legitimate (a deck-to-deck turn is a big base rotation). A
+    delta near pi on the wrist roll is the signature of a pose re-taught with
+    the gripper flipped 180 degrees: physically identical jaws, but the arm
+    must spin the wrist a half turn to reach it, usually at working height.
+
+    Args:
+        names: Waypoint names, in order.
+        waypoints: The corresponding configurations.
+        threshold: Radians above which any joint delta is reported.
+
+    Returns:
+        ``(hazards, notes)`` -- hazards are suspected wrist flips and should
+        block; notes are large-but-plausible transits, for information.
+    """
+    hazards: list[str] = []
+    notes: list[str] = []
+    for index in range(len(waypoints) - 1):
+        start, end = waypoints[index], waypoints[index + 1]
+        segment = f"{names[index]} -> {names[index + 1]}"
+        for joint, (before, after) in enumerate(zip(start.joints, end.joints, strict=True), start=1):
+            delta = after - before
+            if joint == WRIST_JOINT and abs(abs(delta) - math.pi) < 0.3:
+                hazards.append(
+                    f"{segment}: wrist sweeps {delta:+.3f} rad (~pi) -- "
+                    f"likely taught with the gripper flipped 180 degrees"
+                )
+            elif abs(delta) >= threshold:
+                notes.append(f"{segment}: joint {joint} sweeps {delta:+.3f} rad")
+    return hazards, notes
 
 
 def connect(attempts: int = 3, **kwargs: object) -> object:

@@ -8,6 +8,35 @@ Before starting, read the README Safety section end to end. In particular: have 
 
 ---
 
+## How to run each tier
+
+Flags are layered: each unlocks strictly more physical risk, and every flag a
+test needs must be passed or it skips. Work down this list in order, and stop
+at the first surprise.
+
+```sh
+# 5a  read-only: connect and read. Nothing moves. Run this first, always.
+uv run pytest tests/hardware/test_readonly.py --robot -v
+
+# 5b  bounded motion: small deltas from a verified start pose, returned after.
+#     Clear the workspace. Keep the e-stop in reach.
+uv run pytest tests/hardware/test_motion.py --robot --allow-motion -v
+
+# 5c  gripper: run with the gripper EMPTY.
+uv run pytest tests/hardware/test_gripper.py --robot --gripper-actuation -v
+
+# 5d  torque release: THE ARM WILL FALL. Cradle or rest it first, keep clear.
+uv run pytest tests/hardware/test_torque_release.py --robot --torque-release -v
+
+# 6   macOS gs_usb CAN backend (macOS host with a CANable/candleLight adapter).
+uv run pytest tests/hardware/test_macos_can.py --robot --macos-can -v
+```
+
+Several tests attach measurements via `record_property` — tracking error, coast
+distance after `Halt`, sag after torque release, motor temperatures, gripper
+travel. Run with `--junit-xml=acceptance.xml` to capture them, and copy the
+numbers into the tables below rather than paraphrasing them.
+
 ## Run record — (copy this section per run)
 
 ### Unit under test
