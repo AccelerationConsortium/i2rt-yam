@@ -350,7 +350,7 @@ From `get_robot_info()`, with sim fallbacks (§2): `ArmType`, `GripperType`, `De
 | `enable_auto_recovery` | `false` | i2rt default is fail-fast |
 | `collision_checking` | `true` | self-collision only (§9.7) |
 | `max_joint_velocity` | **required** | rad/s; enforced pre-flight and per-tick (§9.6) |
-| `home_position` | `null` | |
+| `home_position` | `null` | six joint angles in radians. `null` makes `Home` raise rather than assume all-zeros is a safe pose |
 | `default_move_duration_s` | `2.0` | |
 | `control_dt` | `0.005` | matches i2rt's `_control_loop` |
 | `allow_torque_release` | `false` | gates `EmergencyStop` |

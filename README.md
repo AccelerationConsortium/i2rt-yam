@@ -164,7 +164,7 @@ Key configuration values:
 | `enable_auto_recovery` | `false` | i2rt default is fail-fast |
 | `collision_checking` | `true` | **self**-collision only — see Safety |
 | `max_joint_velocity` | **required, no default** | rad/s; enforced pre-flight and per control tick. Non-finite values are rejected |
-| `home_position` | `null` | joint pose used by `Home` |
+| `home_position` | `null` | six joint angles used by `Home`. Unset, `Home` **raises** — all-zeros is not assumed to be safe |
 | `default_move_duration_s` | `2.0` | |
 | `control_dt` | `0.005` | control tick, matches i2rt's own loop |
 | `allow_torque_release` | `false` | gates `EmergencyStop` — see Safety |
