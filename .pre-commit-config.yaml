@@ -35,7 +35,8 @@ repos:
     rev: v0.48.0
     hooks:
       - id: markdownlint-fix
-        args: ["--disable=MD013", "--disable=MD033", "--disable=MD024", "--ignore=.gitlab/**/*.md"]
+        args: ["--disable=MD013", "--disable=MD033", "--disable=MD024", "--disable=MD060",
+               "--ignore=.gitlab/**/*.md"]  # MD060 is table-pipe padding only
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.11.28
     hooks:

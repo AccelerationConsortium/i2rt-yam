@@ -7,7 +7,7 @@ wrong, verify with `uv run --no-sync python -c ...` before changing it.
 ## Installed versions
 
 | Package | Version |
-|---|---|
+| --- | --- |
 | `unitelabs-cdk` | 0.13.6 (**not** 0.9.x — flex's patterns mostly transfer, with the exceptions below) |
 | `i2rt` | from AC fork @ `a4acb6ba` (tag `v1.3.1-1`; its `pyproject` says `1.1.2`, which is stale) |
 | `numpy` | 2.2.6 (hard pin from i2rt) |
@@ -55,11 +55,11 @@ Produces FQI `ca.accelerationconsortium/robots/ProbeController/v1`.
 ### Differences from flex (CDK 0.9) — these WILL bite
 
 | flex (0.9) | here (0.13) |
-|---|---|
+| --- | --- |
 | `constraints.Unit.Component(...)` | `constraints.UnitComponent(...)` (top level) |
 | `constraints.Unit.SI.KILOGRAM` | `constraints.SIUnit.KILOGRAM` (top level) |
 | — | `SIUnit` has **only** `DIMENSIONLESS, METER, KILOGRAM, SECOND, AMPERE, KELVIN, MOLE, CANDELA`. **There is no RADIAN** — radians are dimensionless; use `SIUnit.DIMENSIONLESS`. |
-| — | `sila.ExecutionMode` = `PARALLEL | QUEUED | SINGLE`. Use`SINGLE` on motion commands. |
+| — | `sila.ExecutionMode` = `PARALLEL`, `QUEUED`, `SINGLE`. Use `SINGLE` on motion commands. |
 
 Other verified exports: `sila.Feature, ObservableCommand, UnobservableCommand,
 ObservableProperty, UnobservableProperty, Status, Intermediate, Stream,
@@ -68,7 +68,7 @@ DefinedExecutionError, define_error, Metadata, Metadatum, ExecutionMode`.
 
 ## i2rt — verified by running `get_yam_robot(..., sim=True)`
 
-```
+```text
 type       : SimRobot
 num_dofs   : 7                       # 6 arm joints + gripper at index 6
 get_joint_pos() -> array of 7        # LIVE REFERENCE, not a copy -- always .copy()
@@ -85,7 +85,7 @@ get_observations() -> keys: joint_pos, joint_vel, joint_eff,
 ### Confirmed live — the traps from PLAN.md §9
 
 | Fact | Evidence |
-|---|---|
+| --- | --- |
 | `get_joint_state()` is implemented on `SimRobot` but only a **stub on `MotorChainRobot`** | `hasattr` is **True on both** -- `MotorChainRobot` inherits the `Robot` Protocol method whose body is `pass`, so it silently returns `None` on hardware. Pin with `"get_joint_state" not in MotorChainRobot.__dict__`. **Never call it.** Use `get_observations()`. |
 | **`SimRobot` copies defensively where hardware does not** | `SimRobot.get_joint_pos` returns `.copy()` and its `command_joint_pos` copies before clipping; `MotorChainRobot` does neither. A missing `.copy()` passes every simulator test and corrupts state only on the real arm. |
 | `SimRobot` lacks `move_joints`, `zero_torque_mode`, `enter_gravity_comp_idle`, `update_kp_kd`, recording | `hasattr` -> False |

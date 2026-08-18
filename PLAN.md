@@ -83,7 +83,7 @@ robot = get_yam_robot(
 
 `MujocoControlInterface._control_loop` is the reference for higher-level control, and it does **not** use `move_joints`:
 
-```
+```text
 target → (cartesian) kin.ik(target, ee_site, init_q) → ok?
        → self-collision check(cmd) → blocked, or
        → robot.command_joint_pos(cmd)
@@ -245,7 +245,7 @@ Robot construction and lifecycle · state reads via `get_observations` / `get_mo
 
 ## 5. Architecture
 
-```
+```text
 src/unitelabs/i2rt_yam/
 ├── __init__.py                 # I2rtYamConfig + create_app()
 ├── __main__.py                 # unitelabs.cdk.run(create_app)
