@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 import threading
 import typing
 
@@ -120,6 +121,16 @@ class RobotProxy:
         self._allow_torque_release = allow_torque_release
         self._closed = False
         self._state = MachineState.RELAXED if initially_relaxed else MachineState.IDLE
+        # Incremented by every emergency_stop. A command that began before the
+        # stop must not write _state afterwards: emergency_stop deliberately
+        # bypasses the command lock to preempt, so its latch would otherwise be
+        # overwritten by the in-flight command's own completion write, leaving
+        # a limp arm reporting IDLE and accepting moves that do nothing.
+        self._estop_generation = 0
+        # Incremented by every halt. A move that was queued on the command
+        # lock when the operator halted must not start once the lock frees:
+        # the arm would stop and then take off again.
+        self._halt_generation = 0
         self._move_thread: threading.Thread | None = None
         self._move_stop = threading.Event()
         self._command_lock = asyncio.Lock()
@@ -342,7 +353,14 @@ class RobotProxy:
         """
         async with self._command_lock:
             self._require_motion_allowed()
+            generation = self._estop_generation
             _, target = await self._preflight(target)
+            # Re-check: _preflight awaited, and emergency_stop bypasses this
+            # lock precisely so it can land mid-command.
+            self._require_motion_allowed()
+            if generation != self._estop_generation:
+                message = "An emergency stop occurred while this command was validating; call recover() first."
+                raise TorqueReleasedError(message)
             try:
                 await asyncio.to_thread(self._robot.command_joint_pos, np.array(target.to_list(), dtype=float))
             except Exception as error:
@@ -382,8 +400,15 @@ class RobotProxy:
             GripperNotAttachedError: If the target commands a gripper on a
                 robot built without one.
         """
+        halted_at = self._halt_generation
         async with self._command_lock:
             self._require_motion_allowed()
+            # A halt issued while this move waited on the lock was meant to
+            # stop the arm, not to stop it and let the next queued move start.
+            if self._halt_generation != halted_at:
+                message = "A halt was issued while this move was queued; it will not start."
+                raise RobotUnavailableError(message)
+            generation = self._estop_generation
             start, target = await self._preflight(target, duration=duration)
 
             loop = asyncio.get_running_loop()
@@ -413,10 +438,17 @@ class RobotProxy:
                 finally:
                     loop.call_soon_threadsafe(done.set)
 
+            # Re-check after the preflight awaits: emergency_stop bypasses this
+            # lock, so the arm may have been released while we were validating.
+            self._require_motion_allowed()
+            if generation != self._estop_generation:
+                message = "An emergency stop occurred while this move was validating; call recover() first."
+                raise TorqueReleasedError(message)
+
             thread = threading.Thread(target=worker, name="yam-motion", daemon=True)
             self._move_stop = stop
             self._move_thread = thread
-            self._state = MachineState.MOVING
+            self._set_state(MachineState.MOVING, generation)
             thread.start()
             try:
                 await done.wait()
@@ -426,7 +458,7 @@ class RobotProxy:
                 raise
             finally:
                 if self._state is MachineState.MOVING:
-                    self._state = MachineState.IDLE
+                    self._set_state(MachineState.IDLE, generation)
             error = outcome.get("error")
             if isinstance(error, BaseException):
                 raise _map_error(error) from error
@@ -439,6 +471,7 @@ class RobotProxy:
         it is meant to stop would be useless. If no move is running this is
         a no-op, so halting a relaxed arm does not stiffen it.
         """
+        self._halt_generation += 1
         preempted = await self._preempt_move()
         if preempted and not self._closed and self._state is not MachineState.TORQUE_RELEASED:
             current = _vector_from(await asyncio.to_thread(self._robot.get_observations), "pos")
@@ -495,6 +528,9 @@ class RobotProxy:
             message = "The robot connection has been closed."
             raise RobotUnavailableError(message)
         await self._preempt_move()
+        # Bump first: any command already in flight will fail its post-await
+        # re-check and refuse to write state or issue setpoints.
+        self._estop_generation += 1
         # State first: any command interleaving with the awaited mode change
         # must already see TORQUE_RELEASED.
         self._state = MachineState.TORQUE_RELEASED
@@ -557,6 +593,11 @@ class RobotProxy:
             raise InvalidGainsError(message)
         if any(value < 0 for value in (*kp, *kd)):
             message = "Control gains must be non-negative."
+            raise InvalidGainsError(message)
+        # `nan < 0` is False, so NaN slips past the sign check and is then
+        # stamped onto every subsequent command_joint_pos as a motor torque.
+        if not all(math.isfinite(value) for value in (*kp, *kd)):
+            message = "Control gains must be finite."
             raise InvalidGainsError(message)
         self._require_motion_allowed()
         async with self._command_lock:
@@ -621,14 +662,21 @@ class RobotProxy:
         self._validator.validate_position(target)
         if duration is not None:
             self._validator.validate_velocity(start, target, duration)
-        if self._collision_checker is not None and await asyncio.to_thread(
-            self._collision_checker.would_collide, target
-        ):
-            self._state = MachineState.COLLISION_BLOCKED
-            message = (
-                "The target configuration would put the arm in self-collision (bench and labware are NOT checked)."
-            )
-            raise CollisionDetectedError(message)
+        if self._collision_checker is not None:
+            # Sweep the whole interpolated path, not just the target. The
+            # collision-free set is not convex, so two clear endpoints can be
+            # joined by a line that drives the arm through itself -- and the
+            # motion layer interpolates linearly between exactly these two
+            # configurations.
+            colliding = await asyncio.to_thread(self._collision_checker.path_collides, start, target)
+            if colliding is not None:
+                self._state = MachineState.COLLISION_BLOCKED
+                where = "the target" if colliding.joints == target.joints else "a configuration on the path to it"
+                message = (
+                    f"The move would put the arm in self-collision at {where} "
+                    f"(bench and labware are NOT checked): {[round(v, 4) for v in colliding.joints]}"
+                )
+                raise CollisionDetectedError(message)
         return start, target
 
     async def _preempt_move(self) -> bool:
@@ -659,6 +707,21 @@ class RobotProxy:
         if not self._health.check():
             message = f"The robot control loop is not running: {self._health.last_failure}"
             raise RobotUnavailableError(message)
+
+
+    def _set_state(self, state: MachineState, generation: int) -> None:
+        """
+        Write ``_state`` unless an emergency stop intervened.
+
+        Args:
+            state: The state to record.
+            generation: The e-stop generation observed when the operation
+                started. A mismatch means the arm was released mid-flight and
+                the caller's view of the world is stale.
+        """
+        if generation != self._estop_generation or self._state is MachineState.TORQUE_RELEASED:
+            return
+        self._state = state
 
     def _require_motion_allowed(self) -> None:
         """

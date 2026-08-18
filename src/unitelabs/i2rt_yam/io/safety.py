@@ -15,6 +15,7 @@ This module is the ONLY place in the codebase allowed to touch
 from __future__ import annotations
 
 import logging
+import math
 import typing
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -39,6 +40,13 @@ drift, not protection — commands are clipped to the widened range, 0.15 rad
 exactly -0.15 where the XML says 0.0.
 """
 
+
+_PATH_SAMPLE_RAD = 0.02
+"""Path sampling interval, as the largest per-joint step between samples.
+
+Fine enough that a link cannot pass through another between samples at the
+scale of this arm's geometry, coarse enough that a full-workspace move costs
+a few hundred MuJoCo forward passes rather than thousands."""
 
 _PENETRATION_TOLERANCE_M = -1e-3
 """Contacts shallower than this are numerical noise, matching i2rt's threshold."""
@@ -132,6 +140,39 @@ class CollisionChecker:
             second = model.jnt_qposadr[model.eq_obj2id[index]]
             coefficients = model.eq_data[index, :5]
             data.qpos[second] = np.polyval(coefficients[::-1], data.qpos[first])
+
+    def path_collides(self, start: JointVector, target: JointVector) -> JointVector | None:
+        """
+        Check the straight-line path between two configurations, not just its ends.
+
+        Endpoint-only checking is unsound for collision because, unlike joint
+        limits, the collision-free set is NOT convex: two clear configurations
+        can be joined by a line that sweeps the arm through itself. Joint
+        limits are a box and therefore safe to check at the endpoints; this is
+        the one gate that has to be swept.
+
+        The motion layer interpolates linearly between exactly these two
+        configurations, so sampling that line is checking the real trajectory,
+        not an approximation of it.
+
+        Args:
+            start: The configuration the move begins from.
+            target: The configuration it ends at.
+
+        Returns:
+            The first sampled configuration found to be in self-collision, or
+            None when the whole path is clear.
+        """
+        begin = np.asarray(start.to_list(), dtype=float)
+        end = np.asarray(target.to_list(), dtype=float)
+        span = float(np.max(np.abs(end - begin))) if begin.size else 0.0
+        steps = max(1, math.ceil(span / _PATH_SAMPLE_RAD))
+        for index in range(steps + 1):
+            fraction = index / steps
+            sample = JointVector.from_array(begin + (end - begin) * fraction)
+            if self.would_collide(sample):
+                return sample
+        return None
 
     def would_collide(self, target: JointVector) -> bool:
         """
@@ -279,6 +320,12 @@ class LimitValidator:
             VelocityLimitError: If ``duration`` is not positive or
                 ``max|Δq| / duration`` exceeds the configured maximum.
         """
+        # NaN defeats every comparison below: `nan <= 0` and `nan > limit`
+        # are both False, so an unchecked NaN reaches the interpolator and
+        # produces all-NaN setpoints in a loop that never terminates.
+        if not math.isfinite(duration):
+            message = f"Move duration must be a finite number of seconds, got {duration!r}."
+            raise VelocityLimitError(message)
         if duration <= 0:
             message = f"Move duration must be positive, got {duration} s."
             raise VelocityLimitError(message)

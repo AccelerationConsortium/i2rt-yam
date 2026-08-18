@@ -89,7 +89,7 @@ target → (cartesian) kin.ik(target, ee_site, init_q) → ok?
        → robot.command_joint_pos(cmd)
 ```
 
-at 5 ms `control_dt`. Our motion layer follows this gate order. (It collision-checks only on target *change*, not per tick; we check per tick, which is stricter — we mirror the shape, not the identity.)
+at 5 ms `control_dt`. Our motion layer follows this gate order, but validates differently: rather than checking per tick, preflight **sweeps the whole interpolated path** through the collision check before any setpoint is issued. That matters because the collision-free set is not convex — two clear endpoints can be joined by a line that drives the arm through itself. Joint limits are a box and so remain safe to check at the endpoints; collision is the one gate that has to be swept.
 
 ### Collision checking: ours, pinned to theirs
 
