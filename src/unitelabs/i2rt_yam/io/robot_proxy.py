@@ -39,6 +39,7 @@ from ._errors import (
     GripperNotAttachedError,
     RobotUnavailableError,
     TorqueReleasedError,
+    VelocityLimitError,
     TorqueReleaseNotAllowedError,
     YamError,
 )
@@ -462,6 +463,134 @@ class RobotProxy:
             error = outcome.get("error")
             if isinstance(error, BaseException):
                 raise _map_error(error) from error
+
+    async def run_path(
+        self,
+        waypoints: collections.abc.Sequence[JointVector],
+        on_progress: collections.abc.Callable[[float], object] | None = None,
+    ) -> None:
+        """
+        Move through a sequence of waypoints as one cancellable operation.
+
+        Segment durations are derived from the configured velocity limit, so
+        the whole path travels at a known speed rather than at whatever the
+        caller guessed.
+
+        Every waypoint, and the swept path between each consecutive pair, is
+        validated **before the arm moves at all**. A bad step in the middle of
+        a transfer therefore fails with the arm still stationary, rather than
+        halfway between two instruments -- which is the property that makes a
+        taught path safe to trigger remotely.
+
+        Args:
+            waypoints: The configurations to visit, in order, starting from
+                wherever the arm currently is.
+            on_progress: Called with 0.0-1.0 across the whole path, weighted by
+                segment duration.
+
+        Raises:
+            RobotUnavailableError: If the proxy is closed, the control loop is
+                dead, or a halt was issued while this path was queued.
+            TorqueReleasedError: If the arm is limp after an emergency stop.
+            JointLimitError: If any waypoint is outside the modeled range.
+            VelocityLimitError: If the path is empty.
+            CollisionDetectedError: If any waypoint, or any interpolated point
+                between consecutive waypoints, is in self-collision.
+            GripperNotAttachedError: If a waypoint commands an absent gripper.
+        """
+        if not waypoints:
+            message = "A path needs at least one waypoint."
+            raise VelocityLimitError(message)
+
+        halted_at = self._halt_generation
+        async with self._command_lock:
+            self._require_motion_allowed()
+            if self._halt_generation != halted_at:
+                message = "A halt was issued while this path was queued; it will not start."
+                raise RobotUnavailableError(message)
+            generation = self._estop_generation
+
+            # Validate the entire path from the live pose before issuing a
+            # single setpoint. _preflight also fills each absent gripper value.
+            start = _vector_from(await asyncio.to_thread(self._robot.get_observations), "pos")
+            resolved: list[JointVector] = []
+            previous = start
+            for index, waypoint in enumerate(waypoints):
+                # Position/collision/gripper only: _preflight measures velocity
+                # from the LIVE pose, which is the wrong origin for every
+                # segment after the first. Pacing is handled instead by
+                # segment_duration, which derives a duration that respects the
+                # limit by construction.
+                _, checked = await self._preflight(waypoint)
+                if self._collision_checker is not None:
+                    colliding = await asyncio.to_thread(self._collision_checker.path_collides, previous, checked)
+                    if colliding is not None:
+                        self._state = MachineState.COLLISION_BLOCKED
+                        message = (
+                            f"Segment {index + 1} of the path would put the arm in self-collision "
+                            f"(bench and labware are NOT checked): {[round(v, 4) for v in colliding.joints]}"
+                        )
+                        raise CollisionDetectedError(message)
+                resolved.append(checked)
+                previous = checked
+
+            self._require_motion_allowed()
+            if generation != self._estop_generation:
+                message = "An emergency stop occurred while this path was validating; call recover() first."
+                raise TorqueReleasedError(message)
+
+            loop = asyncio.get_running_loop()
+            done = asyncio.Event()
+            outcome: dict[str, object] = {}
+            stop = threading.Event()
+
+            progress: collections.abc.Callable[[float], object] | None = None
+            if on_progress is not None:
+                last_reported = -1.0
+
+                def progress(fraction: float) -> None:
+                    # Clamped: per-segment weights are summed, so float error
+                    # can carry the total a hair past 1.0 and a client may
+                    # reasonably reject an out-of-range progress value.
+                    nonlocal last_reported
+                    bounded = min(1.0, max(0.0, fraction))
+                    if bounded - last_reported >= 0.01 or bounded >= 1.0:
+                        last_reported = bounded
+                        loop.call_soon_threadsafe(on_progress, bounded)
+
+            def worker() -> None:
+                try:
+                    outcome["completed"] = motion.execute_path(
+                        self._robot, start, resolved, self._limits, stop, progress
+                    )
+                except Exception as error:  # noqa: BLE001 - thread boundary; re-raised typed on the loop below
+                    outcome["error"] = error
+                finally:
+                    loop.call_soon_threadsafe(done.set)
+
+            thread = threading.Thread(target=worker, name="yam-path", daemon=True)
+            self._move_stop = stop
+            self._move_thread = thread
+            self._set_state(MachineState.MOVING, generation)
+            thread.start()
+            try:
+                await done.wait()
+            except asyncio.CancelledError:
+                stop.set()
+                raise
+            finally:
+                if self._state is MachineState.MOVING:
+                    self._set_state(MachineState.IDLE, generation)
+            error = outcome.get("error")
+            if isinstance(error, BaseException):
+                raise _map_error(error) from error
+            if on_progress is not None and outcome.get("completed"):
+                # execute_path sums per-segment weights, so the last tick can
+                # land a hair under 1.0 and be swallowed by the throttle -- a
+                # client watching progress would never see the path finish.
+                # Safe to emit here: done.set() is queued after every progress
+                # callback, so all of them have already run.
+                on_progress(1.0)
 
     async def halt(self) -> None:
         """

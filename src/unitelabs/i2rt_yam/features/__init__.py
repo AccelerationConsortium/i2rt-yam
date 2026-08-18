@@ -8,6 +8,7 @@ cannot be bypassed.
 
 from .arm_motion import ArmMotionController
 from .gripper import GripperController
+from .waypoint_motion import WaypointMotionController
 from .robot_info import RobotInformation
 from .teach_positions import TeachPositionController
 
@@ -16,4 +17,5 @@ __all__ = [
     "GripperController",
     "RobotInformation",
     "TeachPositionController",
+    "WaypointMotionController",
 ]
