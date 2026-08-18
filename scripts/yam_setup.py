@@ -233,6 +233,39 @@ def release(robot: object, sim: bool) -> None:
             if answer == "yes":
                 break
             print("  still holding gravity comp")
+    _shutdown(robot)
+
+
+def _shutdown(robot: object) -> None:
+    """
+    Stop the control loop, disable the motors, then close the bus -- in that order.
+
+    ``DMChainCanInterface.close()`` sets ``running = False`` and closes the CAN
+    bus in the same breath, without joining its control thread. That thread is
+    typically mid-``_set_commands``, so the bus vanishes under an in-flight
+    transaction: ``set_control`` burns its 15 retries and the thread dies with a
+    traceback. Nothing ever calls ``motor_off`` either, so the motors are left
+    enabled and uncommanded until their 400 ms timeout drops them to damping --
+    which is the state the next run's ``_motor_on`` then has to recover from.
+
+    So we do it properly here: ask the loop to stop, give it time to finish the
+    frame it is on, disable each motor while the bus is still open, and only
+    then close.
+
+    Args:
+        robot: The robot to shut down.
+    """
+    chain = getattr(robot, "motor_chain", None)
+    if chain is not None:
+        try:
+            # Ask the control loop to stop and let it finish its current frame
+            # before anything touches the bus.
+            chain.running = False
+            time.sleep(0.2)
+            for motor_id, _ in chain.motor_list:
+                chain.motor_interface.motor_off(motor_id)
+        except Exception as error:  # noqa: BLE001 - fall through to close regardless
+            warn(f"could not disable motors cleanly: {error}")
     try:
         robot.close()
     except Exception as error:  # noqa: BLE001 - shutdown must not mask the original failure

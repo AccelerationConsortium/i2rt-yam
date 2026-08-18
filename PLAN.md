@@ -128,7 +128,7 @@ Since `use_simulator: true` is the default and the primary CI path, `simulator_c
 
 ## 2A. Platform support — the AC i2rt fork (macOS)
 
-We depend on **[`AccelerationConsortium/i2rt`](https://github.com/AccelerationConsortium/i2rt) @ `macos-gs-usb-support`** (`a4acb6ba`), a public fork of `i2rt-robotics/i2rt`. It is **1 commit ahead, 0 behind** upstream `main` (`1276f63d`) — so we get everything §1 describes, plus macOS hardware support.
+We depend on **[`AccelerationConsortium/i2rt`](https://github.com/AccelerationConsortium/i2rt) @ `macos-gs-usb-support`** (`a4acb6ba`), a public fork of `i2rt-robotics/i2rt`. It is **1 commit ahead** of upstream `main` and, as of 2026-08-18, **1 behind** (upstream `1276f63d` when the fork was cut) — so we get everything §1 describes, plus macOS hardware support.
 
 ### What the commit does
 
@@ -391,7 +391,7 @@ The load-bearing pieces: `tests/test_i2rt_contract.py` (pins every i2rt API we d
 ## 10. Risks
 
 1. ~~**Dependency on i2rt internals.**~~ **CLOSED.** All five private dependencies were removed without changing i2rt: the collision check was reimplemented on public MuJoCo (pinned by an equivalence test), `clip_motor_torque` was dropped as redundant against the velocity limit, `_load_arm_config` was replaced by reading i2rt's shipped config YAML, and both thread-health reads gave way to the public `motor_chain.running`. Six contract tests were deleted with it.
-2. **Fork maintenance.** We now depend on an AC fork rather than upstream. Currently 0 behind, and the delta is one well-scoped commit — but this is a standing obligation. Mitigated by the §2A policy: upstream the fix, pin by SHA, track drift in CI.
+2. **Fork maintenance.** We now depend on an AC fork rather than upstream. The delta is one well-scoped commit, but upstream moves: the fork went from 0 to 1 behind within a day of being pinned — but this is a standing obligation. Mitigated by the §2A policy: upstream the fix, pin by SHA, track drift in CI.
 3. **Git-pinned, fast-moving dependency, no PyPI release.** Scheduled CI job building against upstream `main` so drift surfaces early.
 4. **Torque-release policy.** Needs sign-off (Q2) and a physical e-stop for phase 2.
 5. **Sim/hardware divergence.** §2 — and finding 1 is the proof that green CI is not sufficient. Hardware acceptance is the gate.

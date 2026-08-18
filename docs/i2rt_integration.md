@@ -77,7 +77,9 @@ One commit on top of upstream: macOS CAN support. SocketCAN is a Linux kernel su
 
 1. **Upstream the fix.** It is well-scoped and Linux-neutral — a good PR to `i2rt-robotics/i2rt`. If merged, the fork's reason to exist shrinks to zero and we return to pinning upstream.
 2. **Pin by commit SHA, never by branch name.** A moving branch under a pinned-SHA discipline is the worst of both worlds. The pin lives in `pyproject.toml`; the contract tests verify the installed code actually matches it.
-3. **Track drift in CI.** [`.github/workflows/drift.yml`](../.github/workflows/drift.yml) runs weekly: job 1 reports when the fork falls behind upstream `main`; job 2 installs upstream `main` in place of the pin and runs the tier 1 contract tests, so we learn a rebase will break us *before* attempting one. Both file tracking issues rather than reddening CI. Job 2 sets `I2RT_CONTRACT_UPSTREAM=1`, which lets the contract suite skip its fork-only assertions (the gs_usb backend), which upstream by definition lacks.
+3. **Track drift in CI.** [`.github/workflows/drift.yml`](../.github/workflows/drift.yml) runs weekly and reports when the fork falls behind upstream `main`, filing a tracking issue rather than reddening CI.
+
+   It does **not** try to validate our API assumptions against upstream. An earlier version did, and could not work: `tests/test_i2rt_contract.py` imports the fork's `can_backend` module at collection time, so it errors against upstream by construction and would have reported a false breakage every week. Checking the contract is step 3 of the rebase procedure below, run against the rebased SHA where the answer is meaningful.
 
 ### Rebase / SHA-bump procedure
 

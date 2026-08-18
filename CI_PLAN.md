@@ -27,10 +27,9 @@ Steps: checkout → `astral-sh/setup-uv` (pinned, cache enabled) → `uv python 
 
 ## 2. `drift.yml` — upstream tracking
 
-Weekly `schedule:` plus `workflow_dispatch`. Two independent things to watch, both consequences of §2A:
+Weekly `schedule:` plus `workflow_dispatch`. One job: compare `AccelerationConsortium/i2rt@macos-gs-usb-support` against `i2rt-robotics/i2rt@main`, report `behind_by`, and open or update a tracking issue when non-zero (deduped by label, since the title carries the commit count). Currently 0.
 
-1. **Fork behind upstream.** Compare `AccelerationConsortium/i2rt@macos-gs-usb-support` against `i2rt-robotics/i2rt@main`. Report `behind_by`; open (or update) a tracking issue when non-zero. Currently 0.
-2. **Contract still holds against upstream.** Install upstream `main` instead of the pinned fork SHA and run **tier 1 only** (`tests/test_i2rt_contract.py`) plus `tests/io/test_collision_equivalence.py`. The connector uses no i2rt privates, so this no longer guards against renames — it guards against *behaviour* drift: a change to i2rt's contact filtering or to any pinned public API fact shows up here before a rebase, not on the bench.
+**A second job was specified here and removed.** It would have installed upstream `main` in place of the pinned SHA and run the contract tests, to learn that a rebase would break us before attempting one. That cannot work as written: `tests/test_i2rt_contract.py` imports the fork's `can_backend` module at collection time, so against upstream it errors before running a single assertion — reporting a guaranteed false breakage every week and costing ~12 minutes of ruckig compilation to do it. Making it work would mean splitting the fork-specific assertions into their own module and keeping the split honest forever, for a signal the rebase procedure already produces at the moment it matters. Checking the contract against a rebased SHA is step 3 of the procedure in `docs/i2rt_integration.md`.
 
 Non-blocking — it reports, it does not gate PRs. A scheduled job that can redden `main` through no change of ours trains people to ignore CI.
 
