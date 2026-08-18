@@ -54,7 +54,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          gh label create "$LABEL" --description "i2rt fork drift" --color BFD4F2 --force >/dev/null
+          gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --description "i2rt fork drift" --color BFD4F2 --force >/dev/null
 
           title="i2rt fork is behind upstream by ${BEHIND} commit(s)"
           body=$(printf '%s\n' \
@@ -67,10 +67,10 @@ jobs:
 
           # Dedupe by label, not title search: titles carry the commit count so
           # they change, and the search index lags behind issue creation.
-          number=$(gh issue list --state open --label "$LABEL" --limit 1 --json number --jq '.[0].number // empty')
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label "$LABEL" --limit 1 --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
-            gh issue edit "$number" --title "$title"
-            gh issue comment "$number" --body "$body"
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --title "$title"
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
           else
-            gh issue create --title "$title" --body "$body" --label "$LABEL"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label "$LABEL"
           fi
