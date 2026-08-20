@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "paths": {
+    "ot2_to_flex": {
+      "description": "Full OT-2 to Flex plate transfer, taught 2026-08-19 in capture order.",
+      "steps": [
+        "home",
+        "safe_r",
+        "safe_ot2_app",
+        "safe_ot2_under",
+        "safe_ot2_over",
+        "safe_ot2_approach",
+        "safe_ot2_approach_pick",
+        "safe_ot2_pick",
+        "ot2_grab",
+        "ot2_grab_hold",
+        "ot2_lift",
+        "ot2_pick_under",
+        "ot2_pick_safe_rotate",
+        "ot2_rotate_2",
+        "flex_approach",
+        "flex_approach_mid",
+        "flex_drop_approach",
+        "flex_drop",
+        "flex_release",
+        "flex_drop_approach_open",
+        "flex_back",
+        "home"
+      ]
+    },
+    "ot2_to_flex_b": {
+      "description": "As ot2_to_flex, but picking from the second OT-2 location.",
+      "steps": [
+        "approach_ot2",
+        "safe_pass_ot2",
+        "ot2_pick_approach_b",
+        "ot2_pick_grab_b_open",
+        "ot2_pick_grab_b",
+        "ot2_pick_approach_b_hold",
+        "safe_rotate",
+        "safe_pass_flex",
+        "flex_place_approach_b",
+        "flex_place_b",
+        "flex_place_b_open",
+        "flex_place_approach_b_open",
+        "safe_pass_flex_open",
+        "safe_rotate_open",
+        "home"
+      ]
+    },
+    "ot2_to_flex_ab": {
+      "description": "Both transfers back to back: slot A then slot B, in one run.",
+      "steps": [
+        "approach_ot2",
+        "safe_pass_ot2",
+        "ot2_pick_approach_a",
+        "ot2_pick_grab_a_open",
+        "ot2_pick_grab_a",
+        "ot2_pick_approach_a_hold",
+        "safe_rotate",
+        "safe_pass_flex",
+        "flex_place_approach_a",
+        "flex_place_a",
+        "flex_place_a_open",
+        "flex_place_approach_a_open",
+        "safe_pass_flex_open",
+        "safe_rotate_open",
+        "home",
+        "approach_ot2",
+        "safe_pass_ot2",
+        "ot2_pick_approach_b",
+        "ot2_pick_grab_b_open",
+        "ot2_pick_grab_b",
+        "ot2_pick_approach_b_hold",
+        "safe_rotate",
+        "safe_pass_flex",
+        "flex_place_approach_b",
+        "flex_place_b",
+        "flex_place_b_open",
+        "flex_place_approach_b_open",
+        "safe_pass_flex_open",
+        "safe_rotate_open",
+        "home"
+      ]
+    }
+  }
+}

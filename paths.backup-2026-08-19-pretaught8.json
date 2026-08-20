@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "paths": {
+    "ot2_to_flex": {
+      "description": "Pick a plate from the OT-2 and place it in the Flex, returning home.",
+      "steps": [
+        "approach_ot2",
+        "safe_pass_ot2",
+        "pre_pick_ot2",
+        "ot2_pick_a_open",
+        "ot2_pick_a",
+        "post_pick_ot2",
+        "post_safe_pass_ot2",
+        "safe_rotate_ot2",
+        "safe_approach_flex",
+        "flex_place_a_above",
+        "flex_place_a",
+        "flex_place_a_open",
+        "flex_place_a_lift",
+        "safe_under_flex",
+        "home"
+      ]
+    },
+    "ot2_to_flex_b": {
+      "description": "As ot2_to_flex, but picking from the second OT-2 location.",
+      "steps": [
+        "approach_ot2",
+        "safe_pass_ot2",
+        "ot2_b_over",
+        "ot2_good_approach_b",
+        "ot2_pick_b_open",
+        "ot2_pick_b",
+        "ot2_good_post_pick_b",
+        "post_safe_pass_ot2",
+        "safe_rotate_ot2",
+        "safe_approach_flex",
+        "flex_place_b_above",
+        "flex_place_b",
+        "flex_place_b_open",
+        "flex_place_b_lift",
+        "safe_under_flex",
+        "home"
+      ]
+    },
+    "ot2_to_flex_ab": {
+      "description": "Both transfers back to back: slot A then slot B, in one run.",
+      "steps": [
+        "approach_ot2",
+        "safe_pass_ot2",
+        "pre_pick_ot2",
+        "ot2_pick_a_open",
+        "ot2_pick_a",
+        "post_pick_ot2",
+        "post_safe_pass_ot2",
+        "safe_rotate_ot2",
+        "safe_approach_flex",
+        "flex_place_a_above",
+        "flex_place_a",
+        "flex_place_a_open",
+        "flex_place_a_lift",
+        "safe_under_flex",
+        "home",
+        "approach_ot2",
+        "safe_pass_ot2",
+        "ot2_b_over",
+        "ot2_good_approach_b",
+        "ot2_pick_b_open",
+        "ot2_pick_b",
+        "ot2_good_post_pick_b",
+        "post_safe_pass_ot2",
+        "safe_rotate_ot2",
+        "safe_approach_flex",
+        "flex_place_b_above",
+        "flex_place_b",
+        "flex_place_b_open",
+        "flex_place_b_lift",
+        "safe_under_flex",
+        "home"
+      ]
+    }
+  }
+}

@@ -66,8 +66,22 @@ class I2rtYamConfig(ConnectorBaseConfig):
     collision_checking: bool = True
     """Gate motion on the SELF-collision check. Does not cover bench, deck, or labware."""
 
-    max_joint_velocity: float = 1.0
-    """rad/s. The only rate limit anywhere in the stack -- setting it high removes it."""
+    max_joint_velocity: float = 0.35
+    """rad/s. The only rate limit anywhere in the stack -- setting it high removes it.
+
+    Matches ``scripts/yam_play.py``'s default, so a path plays at the same speed
+    whether it is driven over SiLA or from the bench CLI."""
+
+    use_coulomb_friction: bool = False
+    """
+    Add i2rt's per-joint Coulomb friction feedforward (``coulomb_friction *
+    sign(q_dot)``) using the values in the arm config.
+
+    Cancels each joint's breakaway friction so a joint pulling against
+    resistance creeps rather than sticking and snapping free. i2rt defaults it
+    off; it flips sign with velocity, so a joint held near zero speed can
+    chatter instead of settling.
+    """
 
     home_position: list[float] | None = None
     """Six joint angles used by ``Home``; ``None`` means all-zero."""
@@ -98,12 +112,17 @@ def _apply_env_overrides(config: I2rtYamConfig) -> None:
         if raw is None:
             continue
         try:
+            annotation = str(field.type)
             if field.type in {"bool", bool}:
                 setattr(config, field.name, raw.strip().lower() in {"1", "true", "yes", "on"})
-            elif field.type in {"float", float}:
-                setattr(config, field.name, float(raw))
-            elif "list[float]" in str(field.type):
+            elif "list[float]" in annotation:
+                # Must precede the scalar-float test: "list[float]" contains "float".
                 setattr(config, field.name, [float(part) for part in raw.split(",") if part.strip()] or None)
+            elif "float" in annotation:
+                # Substring rather than equality so an optional float ("float | None")
+                # parses as a number; matching only "float" left such a field set to
+                # the raw string, which then fails downstream numeric validation.
+                setattr(config, field.name, None if not raw.strip() else float(raw))
             else:
                 setattr(config, field.name, raw)
         except ValueError:

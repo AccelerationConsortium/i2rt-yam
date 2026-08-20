@@ -42,8 +42,8 @@ from unitelabs.i2rt_yam.io import (
 
 STEPS = 5
 
-GRIP_PRELOAD = 0.834
-"""Jaw width commanded when gripping: 80.1 mm on the 96 mm stroke."""
+GRIP_PRELOAD = 0.8479
+"""Jaw width commanded when gripping: 81.4 mm on the 96 mm stroke."""
 
 
 def step(number: int, title: str) -> None:
@@ -259,6 +259,16 @@ def check_transits(
     the gripper flipped 180 degrees: physically identical jaws, but the arm
     must spin the wrist a half turn to reach it, usually at working height.
 
+    What makes that dangerous is specifically *swinging a held object* through
+    a half turn while the arm is also travelling. Two cases are therefore not
+    hazards, and are reported as notes instead:
+
+    * The jaws are open at both ends of the segment -- nothing is held, so
+      there is nothing to swing.
+    * Only the wrist moves (every other joint is still) -- a deliberate
+      reorientation in place, which is the safe way to do it and the reason
+      for staging one at a high transit pose.
+
     Args:
         names: Waypoint names, in order.
         waypoints: The corresponding configurations.
@@ -276,10 +286,19 @@ def check_transits(
         for joint, (before, after) in enumerate(zip(start.joints, end.joints, strict=True), start=1):
             delta = after - before
             if joint == WRIST_JOINT and abs(abs(delta) - math.pi) < 0.3:
-                hazards.append(
-                    f"{segment}: wrist sweeps {delta:+.3f} rad (~pi) -- "
-                    f"likely taught with the gripper flipped 180 degrees"
+                arm_still = all(abs(b - a) < 0.01 for a, b in zip(start.joints[:-1], end.joints[:-1], strict=True))
+                holding = (start.gripper is not None and start.gripper < 0.95) or (
+                    end.gripper is not None and end.gripper < 0.95
                 )
+                if arm_still:
+                    notes.append(f"{segment}: wrist reorients {delta:+.3f} rad in place")
+                elif not holding:
+                    notes.append(f"{segment}: wrist sweeps {delta:+.3f} rad with the jaws open")
+                else:
+                    hazards.append(
+                        f"{segment}: wrist sweeps {delta:+.3f} rad (~pi) while holding -- "
+                        f"the load swings a half turn mid-move"
+                    )
             elif abs(delta) >= threshold:
                 notes.append(f"{segment}: joint {joint} sweeps {delta:+.3f} rad")
     return hazards, notes
@@ -416,6 +435,14 @@ def main() -> int:
     parser.add_argument("--gripper", default="linear_4310", choices=GripperType.available_grippers())
     parser.add_argument("--store", type=pathlib.Path, default=pathlib.Path("positions.json"))
     parser.add_argument("--max-joint-velocity", type=float, default=0.35, help="rad/s for the replay step")
+    parser.add_argument(
+        "--gripper-velocity",
+        type=float,
+        help=(
+            "Jaw speed cap for the replay step, normalized units/s (1.0 is the full 96 mm stroke). "
+            "Omit and a grip-only step takes 0.1 s, snapping the jaws shut."
+        ),
+    )
     args = parser.parse_args()
 
     sim = args.channel is None
@@ -500,7 +527,9 @@ def main() -> int:
 
         if confirm(f"\n  Replay now{'' if sim else ' ON THE REAL ARM'}?"):
             start = _read(robot)
-            limits = MotionLimits(max_joint_velocity=args.max_joint_velocity)
+            limits = MotionLimits(
+                max_joint_velocity=args.max_joint_velocity, max_gripper_velocity=args.gripper_velocity
+            )
             waypoints = [store.get(name) for name in captured]
             if execute_path(robot, start, waypoints, limits, threading.Event()):
                 ok("replay complete")

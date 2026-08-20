@@ -43,15 +43,21 @@ def main() -> int:
     parser.add_argument("--dx", type=float, default=0.0, help="Offset in mm along base x.")
     parser.add_argument("--dy", type=float, default=0.0, help="Offset in mm along base y (+ is toward the robot).")
     parser.add_argument("--dz", type=float, default=0.0, help="Offset in mm along base z (+ is up).")
+    parser.add_argument(
+        "--match-z",
+        metavar="POSE",
+        help="Set the height to match another pose instead of giving --dz. Saves measuring it first.",
+    )
     parser.add_argument("--store", type=pathlib.Path, default=pathlib.Path("positions.json"))
     parser.add_argument("--arm", default="yam", choices=ArmType.available_arms())
     parser.add_argument("--gripper", default="linear_4310", choices=GripperType.available_grippers())
     parser.add_argument("--dry-run", action="store_true", help="Report the change without saving.")
     args = parser.parse_args()
 
-    offset = (args.dx / 1000.0, args.dy / 1000.0, args.dz / 1000.0)
-    if not any(offset):
-        parser.error("give at least one of --dx, --dy, --dz")
+    if not (args.dx or args.dy or args.dz or args.match_z):
+        parser.error("give at least one of --dx, --dy, --dz, --match-z")
+    if args.dz and args.match_z:
+        parser.error("--dz and --match-z both set the height; pick one")
 
     robot = get_yam_robot(
         sim=True,
@@ -61,6 +67,14 @@ def main() -> int:
     try:
         kin = KinematicsEngine.from_robot(robot)
         store = TaughtPositionStore(args.store)
+        dz = args.dz / 1000.0
+        if args.match_z:
+            # Resolve here rather than making the caller measure it in a
+            # separate run: each invocation pays a MuJoCo model load.
+            reference = kin.forward(store.get(args.match_z)).z
+            dz = reference - kin.forward(store.get(args.pose)).z
+            print(f"matching {args.pose} height to {args.match_z}: {dz * 1000:+.1f} mm")
+        offset = (args.dx / 1000.0, args.dy / 1000.0, dz)
         updates = {}
         for name in [args.pose, *args.also]:
             pose = store.get(name)

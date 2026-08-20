@@ -31,6 +31,7 @@ class SimConfig:
     enable_auto_recovery: bool = False
     collision_checking: bool = True
     max_joint_velocity: float = 1.0
+    use_coulomb_friction: bool = False
     clip_motor_torque: float = 0.0
     home_position: typing.Any = None
     default_move_duration_s: float = 2.0

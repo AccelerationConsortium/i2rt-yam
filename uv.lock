@@ -1825,6 +1825,14 @@ wheels = [
 ]
 
 [[package]]
+name = "sila-toolkit"
+version = "0.0.0"
+source = { git = "https://github.com/AccelerationConsortium/uoroboros.git?subdirectory=packages%2Fsila-toolkit&branch=feat%2Fsila-toolkit-optional-extra#6527e04dddc484b0fbe98e6020e8b6f82825c570" }
+dependencies = [
+    { name = "unitelabs-sila" },
+]
+
+[[package]]
 name = "six"
 version = "1.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2053,6 +2061,7 @@ dependencies = [
     { name = "i2rt" },
     { name = "numpy" },
     { name = "pyusb", marker = "sys_platform == 'darwin'" },
+    { name = "sila-toolkit" },
     { name = "unitelabs-cdk" },
 ]
 
@@ -2081,6 +2090,7 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'test'" },
     { name = "pyusb", marker = "sys_platform == 'darwin'" },
     { name = "ruff", marker = "extra == 'dev'" },
+    { name = "sila-toolkit", git = "https://github.com/AccelerationConsortium/uoroboros.git?subdirectory=packages%2Fsila-toolkit&branch=feat%2Fsila-toolkit-optional-extra" },
     { name = "unitelabs-cdk", specifier = "~=0.13.6" },
     { name = "unitelabs-cdk", extras = ["dev"], marker = "extra == 'dev'" },
 ]

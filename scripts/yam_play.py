@@ -51,7 +51,24 @@ def main() -> int:
     parser.add_argument("--arm", default="yam", choices=ArmType.available_arms())
     parser.add_argument("--gripper", default="linear_4310", choices=GripperType.available_grippers())
     parser.add_argument("--allow-motion", action="store_true", help="Required to move a physical arm.")
+    parser.add_argument(
+        "--coulomb",
+        action="store_true",
+        help=(
+            "Add the per-joint Coulomb friction feedforward from the arm config. "
+            "Cancels breakaway friction, so a joint pulling against resistance creeps "
+            "instead of sticking then snapping free. Off by default in i2rt."
+        ),
+    )
     parser.add_argument("--max-joint-velocity", type=float, default=0.35, help="rad/s (default: 0.35)")
+    parser.add_argument(
+        "--gripper-velocity",
+        type=float,
+        help=(
+            "Jaw speed cap, normalized units/s (1.0 is the full 96 mm stroke). "
+            "Omit and a grip-only step takes 0.1 s, snapping the jaws shut."
+        ),
+    )
     parser.add_argument("--transit-threshold", type=float, default=2.5, help="rad; report joint sweeps above this")
     parser.add_argument("--allow-large-transit", action="store_true", help="Skip the transit confirmation prompt.")
     args = parser.parse_args()
@@ -90,11 +107,12 @@ def main() -> int:
         gripper_type=gripper_type,
         zero_gravity_mode=True,
         sim=sim,
+        use_coulomb_friction=args.coulomb,
     )
     if sim:
         robot = SimRobotAdapter(robot, arm_type, gripper_type)
 
-    limits = MotionLimits(max_joint_velocity=args.max_joint_velocity)
+    limits = MotionLimits(max_joint_velocity=args.max_joint_velocity, max_gripper_velocity=args.gripper_velocity)
     validator = LimitValidator.from_robot(robot, args.max_joint_velocity)
     collisions = CollisionChecker.from_robot(robot)
 
