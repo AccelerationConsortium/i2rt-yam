@@ -49,11 +49,31 @@ class MotionLimits:
     min_duration_s: float = 0.1
     """Floor for computed segment durations, so near-zero deltas still ramp."""
 
+    max_gripper_velocity: float | None = None
+    """
+    Maximum jaw speed in normalized units per second, or None to ignore it.
+
+    The gripper is not one of ``JointVector.joints``, so without this a segment
+    that only closes the jaws has no delta to derive a duration from and falls
+    through to ``min_duration_s`` -- the jaws snap shut in 0.1 s regardless of
+    ``max_joint_velocity``. That is fine for a lone gripper command and bad when
+    the jaws are closing onto something, where the impact can damage the load.
+
+    Units match the command space: 1.0 is the full stroke, so 0.1 closes the
+    jaws end to end in ten seconds. None preserves the historical behaviour.
+    """
+
     def __post_init__(self) -> None:
         if self.max_joint_velocity <= 0 or self.control_dt <= 0 or self.min_duration_s <= 0:
             message = (
                 f"MotionLimits values must be positive: max_joint_velocity={self.max_joint_velocity}, "
                 f"control_dt={self.control_dt}, min_duration_s={self.min_duration_s}."
+            )
+            raise ValueError(message)
+        if self.max_gripper_velocity is not None and self.max_gripper_velocity <= 0:
+            message = (
+                f"MotionLimits.max_gripper_velocity must be positive when set, "
+                f"got {self.max_gripper_velocity}; pass None to ignore the gripper."
             )
             raise ValueError(message)
 
@@ -93,10 +113,18 @@ def segment_duration(start: JointVector, target: JointVector, limits: MotionLimi
 
     Returns:
         The duration in seconds: the largest joint delta divided by the
-        maximum joint velocity, floored at ``limits.min_duration_s``.
+        maximum joint velocity, floored at ``limits.min_duration_s``. When
+        ``limits.max_gripper_velocity`` is set and both ends carry a gripper
+        value, the jaw travel is bounded the same way and whichever of the two
+        needs longer wins.
     """
     largest_delta = max(abs(t - s) for s, t in zip(start.joints, target.joints, strict=True))
-    return max(largest_delta / limits.max_joint_velocity, limits.min_duration_s)
+    duration = largest_delta / limits.max_joint_velocity
+    if limits.max_gripper_velocity is not None and start.gripper is not None and target.gripper is not None:
+        # A grip-only segment has no joint delta at all, so without this it
+        # takes min_duration_s no matter how far the jaws travel.
+        duration = max(duration, abs(target.gripper - start.gripper) / limits.max_gripper_velocity)
+    return max(duration, limits.min_duration_s)
 
 
 def move_to(

@@ -25,6 +25,7 @@ import contextlib
 import logging
 import math
 import threading
+import time
 import typing
 
 import numpy as np
@@ -56,6 +57,21 @@ if typing.TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _JOIN_TIMEOUT_S = 2.0
+
+_HANDSHAKE_ATTEMPTS = 3
+"""Motor-handshake tries before giving up. The gs_usb backend drops frames."""
+
+_HANDSHAKE_RETRY_DELAY_S = 1.0
+"""Pause between handshake attempts, letting the bus settle."""
+
+_SHUTDOWN_SETTLE_S = 0.2
+"""Pause after stopping the control loop, so the frame in flight completes."""
+
+_PREFLIGHT_ROUNDS = 3
+"""Ping rounds unioned before calling a motor silent."""
+
+_ARM_JOINTS = 6
+"""Motors in the arm itself; a fitted gripper adds one more."""
 """How long to wait for the motion worker after setting its stop event.
 
 One tick suffices in theory; the margin covers a tick stalled on a slow
@@ -82,6 +98,7 @@ class RobotProxyConfig(typing.Protocol):
     enable_auto_recovery: bool
     collision_checking: bool
     max_joint_velocity: float
+    use_coulomb_friction: bool
     home_position: collections.abc.Sequence[float] | None
     default_move_duration_s: float
     control_dt: float
@@ -160,19 +177,111 @@ class RobotProxy:
                 the model XML unreadable.
         """
 
+        def preflight(expected: int, rounds: int = _PREFLIGHT_ROUNDS) -> None:
+            """
+            Ping each motor before the handshake, so a silent one is named.
+
+            ``get_yam_robot`` reports the first motor that fails to answer,
+            which on a lossy bus is whichever frame happened to drop rather
+            than whichever motor is actually dead. Pinging every id and taking
+            the union across rounds separates the two: a motor that answers
+            even once is present, so anything still missing is genuinely
+            silent and worth naming in the error.
+
+            Diagnostic only -- the handshake remains the gate. A failure to run
+            the check at all is logged and ignored rather than blocking
+            startup on the diagnostic itself.
+
+            Args:
+                expected: How many motors the chain should have.
+                rounds: How many ping rounds to union before concluding.
+            """
+            from i2rt.motor_drivers.dm_driver import ControlMode, DMSingleMotorCanInterface, MotorType
+
+            ids = list(range(1, expected + 1))
+            seen: set[int] = set()
+            try:
+                interface = DMSingleMotorCanInterface(
+                    channel=config.can_channel, bustype="socketcan", control_mode=ControlMode.MIT
+                )
+            except Exception as error:  # noqa: BLE001 - the handshake reports the real failure
+                logger.warning("Motor pre-flight could not open %s: %s", config.can_channel, error)
+                return
+            try:
+                for _ in range(rounds):
+                    for motor_id in ids:
+                        try:
+                            interface.motor_on(motor_id, MotorType.DM4310)
+                            interface.motor_off(motor_id)
+                            seen.add(motor_id)
+                        except Exception:  # noqa: BLE001 - a silent motor is the signal
+                            continue
+                    if len(seen) == expected:
+                        break
+            finally:
+                with contextlib.suppress(Exception):
+                    interface.close()
+
+            missing = sorted(set(ids) - seen)
+            if missing:
+                logger.error(
+                    "Motor pre-flight: no response from motor(s) %s after %d rounds; "
+                    "startup will fail unless the bus recovers",
+                    missing,
+                    rounds,
+                )
+            else:
+                logger.info("Motor pre-flight: all %d motors responded", expected)
+
+        def connect(arm_type: ArmType, gripper_type: GripperType, attempts: int = _HANDSHAKE_ATTEMPTS) -> Robot:
+            """
+            Build the robot, retrying the motor handshake on transient failures.
+
+            ``get_yam_robot`` fails fast: a single unanswered motor during
+            ``DMChainCanInterface._motor_on`` aborts construction with an
+            ``AssertionError``. On the macOS gs_usb backend frames drop often
+            enough that this fires on a healthy arm, naming a different motor
+            each time, so one attempt cannot distinguish a lossy bus from an
+            absent motor. Retrying can: a genuinely dead motor fails on the
+            same id every attempt, and the final error still names it.
+
+            Args:
+                arm_type: The arm to build.
+                gripper_type: The gripper to build.
+                attempts: How many times to try before giving up.
+
+            Returns:
+                The constructed robot.
+
+            Raises:
+                AssertionError: If every attempt fails; re-raised from the last.
+            """
+            override = config.gripper_limits_override
+            for attempt in range(1, attempts + 1):
+                try:
+                    return get_yam_robot(
+                        channel=config.can_channel,
+                        arm_type=arm_type,
+                        gripper_type=gripper_type,
+                        zero_gravity_mode=config.zero_gravity_mode,
+                        gripper_limits_override=None if override is None else np.asarray(override, dtype=float),
+                        sim=config.use_simulator,
+                        enable_auto_recovery=config.enable_auto_recovery,
+                        use_coulomb_friction=config.use_coulomb_friction,
+                    )
+                except AssertionError as error:
+                    if attempt == attempts:
+                        raise
+                    logger.warning("Motor handshake attempt %d/%d failed (%s); retrying", attempt, attempts, error)
+                    time.sleep(_HANDSHAKE_RETRY_DELAY_S)
+            raise AssertionError  # unreachable; the loop either returns or re-raises
+
         def build() -> tuple[Robot, LimitValidator, CollisionChecker | None]:
             arm_type = ArmType.from_string_name(config.arm_type)
             gripper_type = GripperType.from_string_name(config.gripper_type)
-            override = config.gripper_limits_override
-            robot: Robot = get_yam_robot(
-                channel=config.can_channel,
-                arm_type=arm_type,
-                gripper_type=gripper_type,
-                zero_gravity_mode=config.zero_gravity_mode,
-                gripper_limits_override=None if override is None else np.asarray(override, dtype=float),
-                sim=config.use_simulator,
-                enable_auto_recovery=config.enable_auto_recovery,
-            )
+            if not config.use_simulator:
+                preflight(_ARM_JOINTS + (0 if gripper_type is GripperType.NO_GRIPPER else 1))
+            robot: Robot = connect(arm_type, gripper_type)
             if config.use_simulator:
                 robot = SimRobotAdapter(robot, arm_type=arm_type, gripper_type=gripper_type)
             else:
@@ -238,6 +347,7 @@ class RobotProxy:
             return
         self._closed = True
         await self._preempt_move()
+        await asyncio.to_thread(self._disable_motors)
         try:
             await asyncio.to_thread(self._robot.close)
         except Exception as error:
@@ -247,6 +357,37 @@ class RobotProxy:
                     await asyncio.to_thread(chain.close)
             message = f"Robot shutdown failed: {error}"
             raise RobotUnavailableError(message) from error
+
+    def _disable_motors(self) -> None:
+        """
+        Stop the control loop and disable each motor before the bus closes.
+
+        ``DMChainCanInterface.close()`` clears ``running`` and closes the CAN
+        bus in the same breath without joining its control thread. That thread
+        is typically mid-``_set_commands``, so the bus disappears under an
+        in-flight transaction and ``set_control`` burns its retries before the
+        thread dies. Nothing calls ``motor_off`` either, leaving the motors
+        enabled and uncommanded until their 400 ms timeout drops them to
+        damping -- the state the next startup's ``_motor_on`` must recover
+        from, and a plausible contributor to a flaky handshake.
+
+        So the loop is asked to stop, given a moment to finish its frame, and
+        each motor is disabled while the bus is still open.
+
+        Best-effort throughout: shutdown must release the bus even if this
+        fails, so every error is logged rather than raised. Simulated robots
+        have no motor chain and are skipped.
+        """
+        chain = getattr(self._robot, "motor_chain", None)
+        if chain is None:
+            return
+        try:
+            chain.running = False
+            time.sleep(_SHUTDOWN_SETTLE_S)
+            for motor_id, _ in chain.motor_list:
+                chain.motor_interface.motor_off(motor_id)
+        except Exception as error:  # noqa: BLE001 - shutdown continues regardless
+            logger.warning("Could not disable motors cleanly before closing: %s", error)
 
     async def get_state(self) -> JointVector:
         """
