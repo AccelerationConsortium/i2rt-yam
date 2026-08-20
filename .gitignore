@@ -227,3 +227,10 @@ config.yml
 
 # Log files
 logs/connector.log*
+
+# Timestamped snapshots of the taught data, written by hand at the bench while
+# iterating on poses. positions.json and paths.json are the live files and are
+# tracked; these accumulate in dozens per session and belong in git history
+# rather than the working tree.
+*.backup-*.json
+*.botched-*.json
