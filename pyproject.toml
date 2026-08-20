@@ -207,7 +207,7 @@ build-constraint-dependencies = ["scikit-build-core<0.10"]
 
 [tool.uv.sources]
 # Same git ref the sibling SiLA clients use, so all three move together.
-sila-toolkit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", branch = "feat/sila-toolkit-optional-extra", subdirectory = "packages/sila-toolkit" }
+sila-toolkit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", branch = "integration/uo-tooling-and-sila-toolkit", subdirectory = "packages/sila-toolkit" }
 
 [[tool.uv.index]]
 name = "unitelabs"
