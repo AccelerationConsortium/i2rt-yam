@@ -1,4 +1,12 @@
 """
+LEGACY: teaches against the arm directly over CAN, without the connector.
+
+Use ``scripts/yam_teach.py`` instead, which teaches through the running
+connector. This script is kept because it can do two things the connector
+cannot: ``hold`` (grip while the arm stays hand-guidable, for teaching a drop
+while carrying) and a pre-connect adapter and motor check. It opens the CAN bus
+itself, so never run it while the connector is up.
+
 Guided setup for taught positions: runs the whole sequence, start to finish.
 
 Automates everything that can be automated -- adapter check, motor check,
@@ -10,7 +18,7 @@ actually moves.
     uv run python scripts/yam_setup.py            # simulation, no hardware
 
 Output is a ``positions.json`` the connector reads directly
-(``io.teach.TaughtPositionStore``), replayable with ``scripts/yam_play.py``.
+(``scripts/yam_store.py``), replayable with ``scripts/yam_sila_play.py``.
 """
 
 from __future__ import annotations
