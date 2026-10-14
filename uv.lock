@@ -2061,7 +2061,6 @@ dependencies = [
     { name = "i2rt" },
     { name = "numpy" },
     { name = "pyusb", marker = "sys_platform == 'darwin'" },
-    { name = "sila-toolkit" },
     { name = "unitelabs-cdk" },
 ]
 
@@ -2078,6 +2077,11 @@ test = [
     { name = "pytest-cov" },
 ]
 
+[package.dev-dependencies]
+sila = [
+    { name = "sila-toolkit" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "commitizen", marker = "extra == 'dev'" },
@@ -2090,11 +2094,13 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'test'" },
     { name = "pyusb", marker = "sys_platform == 'darwin'" },
     { name = "ruff", marker = "extra == 'dev'" },
-    { name = "sila-toolkit", git = "https://github.com/AccelerationConsortium/uoroboros.git?subdirectory=packages%2Fsila-toolkit&branch=integration%2Fuo-tooling-and-sila-toolkit" },
     { name = "unitelabs-cdk", specifier = "~=0.13.6" },
     { name = "unitelabs-cdk", extras = ["dev"], marker = "extra == 'dev'" },
 ]
 provides-extras = ["test", "dev"]
+
+[package.metadata.requires-dev]
+sila = [{ name = "sila-toolkit", git = "https://github.com/AccelerationConsortium/uoroboros.git?subdirectory=packages%2Fsila-toolkit&branch=integration%2Fuo-tooling-and-sila-toolkit" }]
 
 [[package]]
 name = "unitelabs-sila"

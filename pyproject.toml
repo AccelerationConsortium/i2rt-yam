@@ -32,11 +32,6 @@ dependencies=[
     # Imported by i2rt's macOS CAN backend but not declared by it (PLAN.md 2A).
     "gs-usb; sys_platform == 'darwin'",
     "pyusb; sys_platform == 'darwin'",
-    # Shared SiLA2 client plumbing (connect/retry/timeout, error classification),
-    # as used by ot2-sila-client and flex-sila-client. Notably it defaults tls=False:
-    # the CDK binds an insecure port unless given certificates, and a TLS handshake
-    # against a plaintext server hangs rather than failing.
-    "sila-toolkit",
 ]
 
 [project.urls]
@@ -56,6 +51,16 @@ dev = [
     "pre-commit",
     "commitizen",
 ]
+
+[dependency-groups]
+# The bench SiLA clients (scripts/yam_teach.py, scripts/yam_sila_play.py) only;
+# the connector itself never imports it. Shared SiLA2 client plumbing
+# (connect/retry/timeout, error classification), as used by ot2-sila-client and
+# flex-sila-client. Notably it defaults tls=False: the CDK binds an insecure port
+# unless given certificates, and a TLS handshake against a plaintext server hangs
+# rather than failing. A group, not an extra, so `--all-extras` leaves it out:
+# it comes from the private uoroboros repo, which CI cannot clone.
+sila = ["sila-toolkit"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -61,8 +61,10 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install libusb
 
+      # --no-group sila: sila-toolkit lives in the private uoroboros repo, which
+      # this runner cannot clone. Only the bench scripts use it, not src or tests.
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-extras --no-group sila
 
       # Headless import smoke test, deliberately its own step BEFORE pytest:
       # `import mujoco.viewer` pulls in glfw at module scope, so an

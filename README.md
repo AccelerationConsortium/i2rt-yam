@@ -181,6 +181,8 @@ uv sync --all-extras
 
 The `unitelabs-cdk` dependency resolves from the UniteLabs package index (`[[tool.uv.index]]` in `pyproject.toml`, `authenticate = "auto"`); you need credentials for it.
 
+`uv sync` also installs the `sila` group: `sila-toolkit`, which the bench scripts under `scripts/` need. It comes from the private [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo, so you need access to that too. Without it, install the connector alone with `uv sync --all-extras --no-group sila`.
+
 ### Configuration
 
 ```sh
