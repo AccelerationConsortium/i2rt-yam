@@ -233,20 +233,23 @@ or any SiLA client at it. `Ctrl-C` shuts down and releases the robot.
 
 Interact with it using the [SiLA Browser](https://gitlab.com/unitelabs/sila2/sila-browser). Use `--config-path`/`-cfg` for a config file at a non-default location.
 
-### Bench scripts
+### Teaching positions
 
-`scripts/` contains standalone teach-and-replay tools that talk to i2rt directly, so poses can be taught now and are not throwaway: the `positions.json` they write is byte-compatible with the connector's taught-position store (pinned by `tests/test_bench_scripts.py`).
+Teach and replay through the running connector. The scripts are SiLA clients: the connector owns the arm and the CAN bus, and the poses live in `positions.json` (paths in `paths.json`) on the client side.
 
 ```sh
-# Teach: connects compliant (gravity-comp), never commands motion; you move the arm
-uv run python scripts/yam_teach.py --channel can0
+# Start the connector first (another terminal); omit YAM_USE_SIMULATOR to rehearse in simulation
+YAM_USE_SIMULATOR=false uv run python -m unitelabs.i2rt_yam
 
-# Replay: dry-run in the simulator by default; the real arm needs BOTH flags
-uv run python scripts/yam_play.py --path pick
-uv run python scripts/yam_play.py --path pick --channel can0 --allow-motion
+# Teach: Relax puts the arm in gravity comp; guide it by hand and name each pose
+uv run python scripts/yam_teach.py
+
+# Replay a named path, or check what it would send first
+uv run python scripts/yam_sila_play.py --path pick --dry-run
+uv run python scripts/yam_sila_play.py --path pick
 ```
 
-The scripts apply the same rate limiting the connector will, but **no collision checking of any kind** — watch the first run of every path. They open the CAN bus themselves, so the sole-ownership rule applies: never run them while the connector is up.
+Both find the connector by its SiLA server name; pass `--host`/`--port` to skip discovery. `ExecuteWaypoints` checks the whole sequence against the joint limits and self-collision before the arm moves. Nothing models the bench, deck or labware, so watch the first run of every path. Leaving `yam_teach.py` keeps the arm relaxed and held up by the connector; stopping the connector drops it (see the table above).
 
 ## Testing
 
