@@ -1,4 +1,4 @@
-ARG PYTHON_VERSION=3.10
+ARG PYTHON_VERSION=3.11
 
 FROM ghcr.io/astral-sh/uv:python${PYTHON_VERSION}-bookworm AS build
 
@@ -34,4 +34,5 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-CMD [ "connector", "start", "--app", "unitelabs.i2rt_yam:create_app", "-vvv" ]
+# Not `connector start`: i2rt pins click<8.2, which breaks the CDK CLI.
+CMD [ "python", "-m", "unitelabs.i2rt_yam" ]
