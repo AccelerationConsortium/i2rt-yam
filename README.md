@@ -179,9 +179,9 @@ cd i2rt-yam
 uv sync --all-extras
 ```
 
-The `unitelabs-cdk` dependency resolves from the UniteLabs package index (`[[tool.uv.index]]` in `pyproject.toml`, `authenticate = "auto"`); you need credentials for it.
+Requires Python 3.11.
 
-`uv sync` also installs the `sila` group: `sila-toolkit`, which the bench scripts under `scripts/` need. It comes from the private [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo, so you need access to that too. Without it, install the connector alone with `uv sync --all-extras --no-group sila`.
+The bench SiLA clients under `scripts/` (`yam_teach.py`, `yam_sila_play.py`) also need `sila-toolkit`, from the private [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo. With access, add it with `uv sync --all-extras --group sila`. The connector itself does not need it.
 
 ### Configuration
 
@@ -278,7 +278,7 @@ uv run pytest tests/test_bench_scripts.py
 
 Simulator tests against `SimRobot` (`tests/features`, tier 3) and over-the-wire SiLA integration tests (`tests/integration`, tier 4) land together with the feature layer — see `TEST_PLAN.md` for what each tier covers and, just as importantly, what it cannot catch.
 
-CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs this same default suite on Ubuntu 22.04 (Python 3.10 and 3.11) and macOS 14, preceded by a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import) and `ruff` lint/format checks. A weekly workflow ([`.github/workflows/drift.yml`](.github/workflows/drift.yml)) tracks how far the i2rt fork has fallen behind upstream and re-runs the tier 1 contract tests against upstream `main`, filing tracking issues instead of reddening CI.
+CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs this same default suite on Ubuntu 22.04 and macOS 14 (Python 3.11), preceded by a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import) and `ruff` lint/format checks. A weekly workflow ([`.github/workflows/drift.yml`](.github/workflows/drift.yml)) tracks how far the i2rt fork has fallen behind upstream and re-runs the tier 1 contract tests against upstream `main`, filing tracking issues instead of reddening CI.
 
 Hardware tiers (5–6) run on a bench machine with a physical arm. Each flag has a matching pytest marker; without the flag those tests skip with an explicit reason:
 

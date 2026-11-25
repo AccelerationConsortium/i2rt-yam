@@ -6,9 +6,8 @@
       "type": "debugpy",
       "request": "launch",
       "purpose": ["debug-test"],
-      "program": "${workspaceFolder}/.venv/bin/connector",
-      "console": "integratedTerminal",
-      "args": ["start", "-vvv"]
+      "module": "unitelabs.i2rt_yam",
+      "console": "integratedTerminal"
     },
     {
       "name": "Python: Debug Tests",

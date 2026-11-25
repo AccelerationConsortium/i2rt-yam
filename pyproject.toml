@@ -3,6 +3,8 @@ name = "unitelabs-i2rt-yam"
 version = "0.1.0"
 description = "A SiLA2 connector for the I2RT YAM 6-DOF robot arm"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "Acceleration Consortium", email = "developers@accelerationconsortium.ca"},]
 maintainers = [
    {name = "Acceleration Consortium", email ="developers@accelerationconsortium.ca"},
@@ -11,18 +13,16 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Healthcare Industry",
     "Intended Audience :: Science/Research",
-    "Operating System :: OS Independent",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Human Machine Interfaces",
     "Topic :: System :: Hardware",
     "Topic :: System :: Hardware :: Universal Serial Bus (USB)",
 ]
-requires-python=">=3.10,<3.12"
+requires-python=">=3.11,<3.12"
 dependencies=[
     "unitelabs-cdk~=0.13.6",
     # AC fork @ macos-gs-usb-support, pinned by SHA (never by branch) -- see PLAN.md 2A.
@@ -36,8 +36,8 @@ dependencies=[
 
 [project.urls]
 repository = "https://github.com/AccelerationConsortium/i2rt-yam"
-documentation = "https://github.com/AccelerationConsortium/i2rt-yam/-/README.md"
-"Bug Tracker" = "https://github.com/AccelerationConsortium/i2rt-yam/-/issues"
+documentation = "https://github.com/AccelerationConsortium/i2rt-yam#readme"
+"Bug Tracker" = "https://github.com/AccelerationConsortium/i2rt-yam/issues"
 
 [project.optional-dependencies]
 test = [
@@ -58,8 +58,9 @@ dev = [
 # (connect/retry/timeout, error classification), as used by ot2-sila-client and
 # flex-sila-client. Notably it defaults tls=False: the CDK binds an insecure port
 # unless given certificates, and a TLS handshake against a plaintext server hangs
-# rather than failing. A group, not an extra, so `--all-extras` leaves it out:
-# it comes from the private uoroboros repo, which CI cannot clone.
+# rather than failing. A group, not an extra, and not a default group, so a
+# plain `uv sync --all-extras` leaves it out: it comes from the private
+# uoroboros repo. Bench users opt in with `uv sync --all-extras --group sila`.
 sila = ["sila-toolkit"]
 
 [tool.pytest.ini_options]
@@ -106,7 +107,6 @@ select = [
     "RSE",    # flake8-raise
     "RUF",    # ruff-specific-rules
     "ISC",    # flake8-implicit-str-concat
-    "RET",    # flake8-return
     "PTH",    # flake8-use-pathlib
     "PLW",    # pylint warning
     "UP",     # py-upgrade
@@ -201,7 +201,6 @@ allow-direct-references = true
 packages = ["src/unitelabs"]
 
 [tool.uv]
-default-groups = "all"
 prerelease = "if-necessary"
 # i2rt depends on ruckig 0.15.3, which publishes only an sdist and so compiles
 # from source on any cold install. Its build fails under scikit-build-core >= 0.10
@@ -209,16 +208,14 @@ prerelease = "if-necessary"
 # constraint, but `[tool.uv]` is project-level and NOT inherited from a
 # dependency, so we must repeat it here or CI cannot install.
 build-constraint-dependencies = ["scikit-build-core<0.10"]
+# python-can 4.5.0 (hard-pinned by i2rt) caps msgpack <1.2, which has known
+# vulnerabilities. python-can only imports msgpack in its udp_multicast
+# interface, which this connector never uses; portal (i2rt) works with 1.2.
+override-dependencies = ["msgpack>=1.2.3"]
 
 [tool.uv.sources]
-# Same git ref the sibling SiLA clients use, so all three move together.
-sila-toolkit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", branch = "integration/uo-tooling-and-sila-toolkit", subdirectory = "packages/sila-toolkit" }
-
-[[tool.uv.index]]
-name = "unitelabs"
-url = "https://gitlab.com/api/v4/groups/1009252/-/packages/pypi/simple"
-authenticate = "auto"
-explicit = true
+# Pinned by SHA (never by branch), from uoroboros integration/uo-tooling-and-sila-toolkit.
+sila-toolkit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", rev = "0af7120578f3a4ac7b7b78d2613e88c4171f0a57", subdirectory = "packages/sila-toolkit" }
 
 [build-system]
 requires = ["hatchling"]

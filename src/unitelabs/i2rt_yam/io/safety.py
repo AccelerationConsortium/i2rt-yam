@@ -10,6 +10,9 @@ arm cannot hit the bench is a safety incident waiting to happen.
 
 This module is the ONLY place in the codebase allowed to touch
 ``MujocoControlInterface`` internals; see :class:`CollisionChecker` for why.
+
+The contact filtering mirrors i2rt's ``MujocoControlInterface._has_self_collision``
+(https://github.com/i2rt-robotics/i2rt, MIT License, Copyright (c) I2RT Robotics).
 """
 
 from __future__ import annotations
