@@ -25,11 +25,11 @@ classifiers = [
 requires-python=">=3.11,<3.12"
 dependencies=[
     "unitelabs-cdk~=0.13.6",
-    # AC fork @ macos-gs-usb-support, pinned by SHA (never by branch) -- see PLAN.md 2A.
+    # AC fork @ macos-gs-usb-support, pinned by SHA (never by branch) -- see docs/dev/PLAN.md 2A.
     # For local dev against the sibling checkout: uv pip install -e ../i2rt
     "i2rt @ git+https://github.com/AccelerationConsortium/i2rt.git@a4acb6ba98844b1d698c042376d24e9bc7566918",
     "numpy==2.2.6",  # matches i2rt's hard pin
-    # Imported by i2rt's macOS CAN backend but not declared by it (PLAN.md 2A).
+    # Imported by i2rt's macOS CAN backend but not declared by it (docs/dev/PLAN.md 2A).
     "gs-usb; sys_platform == 'darwin'",
     "pyusb; sys_platform == 'darwin'",
 ]
@@ -194,7 +194,7 @@ skip = [
 ]
 
 [tool.hatch.metadata]
-# required for the direct git reference to the AC i2rt fork (PLAN.md 2A)
+# required for the direct git reference to the AC i2rt fork (docs/dev/PLAN.md 2A)
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]

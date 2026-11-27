@@ -73,7 +73,7 @@ One commit on top of upstream: macOS CAN support. SocketCAN is a Linux kernel su
 
 **The Linux path is byte-identical to upstream.** The backend substitution is gated on `bustype == "socketcan" and sys.platform == "darwin"`, and both USB shims early-return unless on darwin. Production on Ubuntu is unaffected by the fork's existence.
 
-### Policy (PLAN.md §2A)
+### Policy (docs/dev/PLAN.md §2A)
 
 1. **Upstream the fix.** It is well-scoped and Linux-neutral — a good PR to `i2rt-robotics/i2rt`. If merged, the fork's reason to exist shrinks to zero and we return to pinning upstream.
 2. **Pin by commit SHA, never by branch name.** A moving branch under a pinned-SHA discipline is the worst of both worlds. The pin lives in `pyproject.toml`; the contract tests verify the installed code actually matches it.
@@ -110,11 +110,11 @@ Operational notes:
 - **Channel naming is preserved:** gs_usb enumerates by integer index, and the backend maps trailing digits (`"can0"` → index 0), so `can_channel: can0` is correct on both platforms. Do not "fix" it per platform.
 - **Two undeclared dependencies:** the backend imports `usb.core` (pyusb) and `gs_usb`, but i2rt's `pyproject.toml` declares neither — **this connector declares them itself** (darwin-only markers), plus the `libusb` system library via Homebrew. Missing libusb presents as `usb.core.NoBackendError: No backend available`.
 - **`I2RT_CAN_BUSTYPE`** overrides backend selection (e.g. `slcan` for serial-firmware adapters); surfaced as the `can_bustype` config key.
-- **No field history.** The gs_usb path is one commit, validated nowhere yet. Tier 6 of `TEST_PLAN.md` validates each row of the table above against a real adapter; results go in [`yam_acceptance.md`](./yam_acceptance.md). Until then, macOS hardware is a development convenience; Linux is the production target.
+- **No field history.** The gs_usb path is one commit, validated nowhere yet. Tier 6 of `docs/dev/TEST_PLAN.md` validates each row of the table above against a real adapter; results go in [`yam_acceptance.md`](./yam_acceptance.md). Until then, macOS hardware is a development convenience; Linux is the production target.
 
 ## Hard-won findings (verified during implementation)
 
-Each of these was established empirically against the pinned fork and will save you hours. Most are also pinned by a contract or unit test — if you change related code, check the traceability matrix in `TEST_PLAN.md` §7.
+Each of these was established empirically against the pinned fork and will save you hours. Most are also pinned by a contract or unit test — if you change related code, check the traceability matrix in `docs/dev/TEST_PLAN.md` §7.
 
 ### 1. The collision check takes the RAW command, never a qpos expansion
 

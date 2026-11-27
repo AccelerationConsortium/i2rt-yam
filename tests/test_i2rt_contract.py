@@ -1,8 +1,8 @@
-"""Tier 1 contract tests: pin our assumptions about the i2rt SDK (TEST_PLAN.md section 1).
+"""Tier 1 contract tests: pin our assumptions about the i2rt SDK (docs/dev/TEST_PLAN.md section 1).
 
 These do not test i2rt's control logic — they pin the API facts the connector
 is built on, so a fork rebase or SHA bump fails here in CI rather than on the
-bench. Every test names the PLAN.md finding it guards and what breaks if it
+bench. Every test names the docs/dev/PLAN.md finding it guards and what breaks if it
 regresses. Where a fact can be observed at runtime we build a ``SimRobot`` or a
 partially-initialized ``MotorChainRobot`` and observe it; only facts that are
 invisible at runtime without CAN hardware fall back to source inspection.
@@ -84,7 +84,7 @@ class TestGetJointStateTrap:
     ``MotorChainRobot``, which only inherits the ``Robot`` Protocol stub whose
     body is ``pass``. So ``hasattr`` is True, the call "succeeds", and it
     returns ``None`` — code using it passes every simulator test in CI and
-    fails on the bench. (TEST_PLAN.md phrases this as ``not hasattr``; the
+    fails on the bench. (docs/dev/TEST_PLAN.md phrases this as ``not hasattr``; the
     Protocol inheritance makes ``hasattr`` True, which is precisely why the
     trap is invisible to a hasattr-style probe and must be pinned by
     ``__dict__`` membership instead.)
@@ -109,7 +109,7 @@ class TestGetJointStateTrap:
 
 
 class TestGetObservations:
-    """Our chosen state-read path (PLAN.md section 1): the only read implemented on both robot classes."""
+    """Our chosen state-read path (docs/dev/PLAN.md section 1): the only read implemented on both robot classes."""
 
     def test_present_on_both_classes(self):
         assert "get_observations" in MotorChainRobot.__dict__
@@ -127,7 +127,7 @@ class TestGetObservations:
 
 
 class TestZeroTorqueModeOneWayDoor:
-    """Finding 3 (PLAN.md section 9.3): zero_torque_mode persistently zeroes the _kp/_kd ATTRIBUTES.
+    """Finding 3 (docs/dev/PLAN.md section 9.3): zero_torque_mode persistently zeroes the _kp/_kd ATTRIBUTES.
 
     Not just the in-flight command — the gains themselves. command_joint_pos
     then stamps the zeroed gains onto every subsequent command, so the arm
@@ -152,7 +152,7 @@ class TestZeroTorqueModeOneWayDoor:
 
 
 class TestJointLimitWidening:
-    """Finding 9 (PLAN.md section 9.9): get_robot.py widens XML joint limits by +/-0.15 rad.
+    """Finding 9 (docs/dev/PLAN.md section 9.9): get_robot.py widens XML joint limits by +/-0.15 rad.
 
     Despite the '# safety buffer' comment the widening is a tolerance, not a
     protection — SiLA constraints must come from the raw XML limits, never from
@@ -166,7 +166,7 @@ class TestJointLimitWidening:
 
 
 class TestSimRobotDivergence:
-    """Finding 10 / PLAN.md section 2: SimRobot is not API-compatible with MotorChainRobot.
+    """Finding 10 / docs/dev/PLAN.md section 2: SimRobot is not API-compatible with MotorChainRobot.
 
     simulator_compat.py exists to bridge exactly these gaps; each assertion
     here is one row of the section-2 table. If one starts failing, a shim can
@@ -202,7 +202,7 @@ class TestSimRobotDivergence:
 
 
 class TestHealthTelemetrySurface:
-    """Finding 5 (PLAN.md section 9.5): control-thread death is silent; health.py polls these.
+    """Finding 5 (docs/dev/PLAN.md section 9.5): control-thread death is silent; health.py polls these.
 
     The watchdog raises inside the background thread, so the only liveness
     signals are the thread object, the chain's running flag, and the
@@ -222,7 +222,7 @@ class TestHealthTelemetrySurface:
 
 
 class TestAliasingHazards:
-    """PLAN.md section 1 table + section 13: i2rt hands out and mutates live arrays.
+    """docs/dev/PLAN.md section 1 table + section 13: i2rt hands out and mutates live arrays.
 
     get_joint_pos returns a live reference (the io layer must .copy() every
     read) and command_joint_pos mutates its argument in place via the limit
@@ -254,7 +254,7 @@ class TestAliasingHazards:
 
 
 class TestAccelerationConsortiumFork:
-    """PLAN.md section 2A: prove the AC fork is installed, not upstream i2rt-robotics.
+    """docs/dev/PLAN.md section 2A: prove the AC fork is installed, not upstream i2rt-robotics.
 
     Upstream has no can_backend module; without the fork, macOS CAN silently
     cannot work and the pyproject pin has drifted.
@@ -267,7 +267,7 @@ class TestAccelerationConsortiumFork:
         assert "gs_usb" in source
 
     def test_env_var_override_hook_present(self):
-        """The I2RT_CAN_BUSTYPE override is surfaced as a connector config key (PLAN.md section 7)."""
+        """The I2RT_CAN_BUSTYPE override is surfaced as a connector config key (docs/dev/PLAN.md section 7)."""
         assert "I2RT_CAN_BUSTYPE" in inspect.getsource(open_can_bus)
 
 
@@ -281,7 +281,7 @@ def test_installed_i2rt_commit_matches_pyproject_pin():
     """
     pyproject = (pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
     match = re.search(r"i2rt\s*@\s*git\+\S+?@([0-9a-f]{40})", pyproject)
-    assert match, "pyproject.toml no longer pins i2rt by full commit SHA (PLAN.md section 2A policy)"
+    assert match, "pyproject.toml no longer pins i2rt by full commit SHA (docs/dev/PLAN.md section 2A policy)"
     pinned_sha = match.group(1)
 
     direct_url_text = importlib.metadata.distribution("i2rt").read_text("direct_url.json")

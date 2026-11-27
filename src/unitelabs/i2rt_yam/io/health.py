@@ -9,9 +9,8 @@ writes into a command buffer nothing reads. A connector that trusted those
 reads would report a healthy, motionless robot forever. The only reliable
 signals are the thread and chain themselves, so this module polls them.
 
-The only i2rt attribute polled is the public ``motor_chain.running``; it is
-private to i2rt; that access is deliberate and pinned by a contract test, so
-an upstream rename breaks one obvious file.
+The only i2rt attribute polled is the public ``motor_chain.running``, pinned
+by a contract test so an upstream rename breaks one obvious file.
 """
 
 from __future__ import annotations

@@ -82,7 +82,7 @@ get_observations() -> keys: joint_pos, joint_vel, joint_eff,
 `gripper_*` are separate scalars. The 7-element command vector is
 `[j1..j6 radians, grip 0..1]`. Do the assembly in one place (`_types.JointVector`).
 
-### Confirmed live — the traps from PLAN.md §9
+### Confirmed live — the traps from docs/dev/PLAN.md §9
 
 | Fact | Evidence |
 | --- | --- |

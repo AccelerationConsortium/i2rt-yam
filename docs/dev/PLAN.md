@@ -1,9 +1,9 @@
 # Plan: UniteLabs SiLA 2 connector for the I2RT YAM arm
 
-**Target repo:** `AccelerationConsortium/i2rt-yam` (**private**, GitHub)
+**Target repo:** [`AccelerationConsortium/i2rt-yam`](https://github.com/AccelerationConsortium/i2rt-yam) (GitHub; began private, now public)
 **Device:** I2RT YAM 6-DOF research arm + gripper, CAN bus
 **Template:** [UniteLabs connector-factory](https://gitlab.com/unitelabs/cdk/connector-factory)
-**Reference implementations:** `~/acceleration_consortium/code/opentrons-flex`, `~/acceleration_consortium/code/sila2_ot2/opentrons-ot2`, `~/acceleration_consortium/code/sainsmart-relay-sila`
+**Reference implementations:** [`opentrons-flex`](https://github.com/AccelerationConsortium/opentrons-flex), [`opentrons-ot2`](https://github.com/AccelerationConsortium/opentrons-ot2), [`sainsmart-relay-sila`](https://github.com/AccelerationConsortium/sainsmart-relay-sila)
 **SDK source:** [`AccelerationConsortium/i2rt`](https://github.com/AccelerationConsortium/i2rt) @ `macos-gs-usb-support` — AC fork, see §2A
 **Companion docs:** [`TEST_PLAN.md`](./TEST_PLAN.md) · [`CI_PLAN.md`](./CI_PLAN.md) · [`DOCS_PLAN.md`](./DOCS_PLAN.md)
 

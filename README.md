@@ -255,7 +255,7 @@ Both find the connector by its SiLA server name; pass `--host`/`--port` to skip 
 
 ## Testing
 
-The default run touches no motors, on any platform. Hardware tests are opt-in behind explicit flags, each unlocking strictly more physical risk (see `TEST_PLAN.md`).
+The default run touches no motors, on any platform. Hardware tests are opt-in behind explicit flags, each unlocking strictly more physical risk (see `docs/dev/TEST_PLAN.md`).
 
 ```sh
 # Default run — everything implemented so far: contract tests, io-layer unit
@@ -276,7 +276,7 @@ uv run pytest tests/io
 uv run pytest tests/test_bench_scripts.py
 ```
 
-Simulator tests against `SimRobot` (`tests/features`, tier 3) and over-the-wire SiLA integration tests (`tests/integration`, tier 4) land together with the feature layer — see `TEST_PLAN.md` for what each tier covers and, just as importantly, what it cannot catch.
+Simulator tests against `SimRobot` (`tests/features`, tier 3) and over-the-wire SiLA integration tests (`tests/integration`, tier 4) land together with the feature layer — see `docs/dev/TEST_PLAN.md` for what each tier covers and, just as importantly, what it cannot catch.
 
 CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs this same default suite on Ubuntu 22.04 and macOS 14 (Python 3.11), preceded by a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import) and `ruff` lint/format checks. A weekly workflow ([`.github/workflows/drift.yml`](.github/workflows/drift.yml)) tracks how far the i2rt fork has fallen behind upstream and re-runs the tier 1 contract tests against upstream `main`, filing tracking issues instead of reddening CI.
 
