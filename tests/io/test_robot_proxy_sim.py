@@ -3,7 +3,7 @@
 These run against i2rt's real ``SimRobot`` (MuJoCo), not a mock, so they
 exercise the same code path the connector uses on hardware -- minus CAN.
 
-What they cannot catch is recorded in TEST_PLAN.md: the simulator implements
+What they cannot catch is recorded in docs/dev/TEST_PLAN.md: the simulator implements
 things hardware does not (``get_joint_state``) and copies defensively where
 hardware does not, so green here is necessary and not sufficient.
 """
@@ -62,7 +62,7 @@ async def releasable_proxy():
 
 class TestObservation:
     async def test_identity_fills_the_gaps_simrobot_leaves(self, proxy):
-        """SimRobot.get_robot_info omits arm_type/gripper_type/kp/kd (PLAN.md section 2)."""
+        """SimRobot.get_robot_info omits arm_type/gripper_type/kp/kd (docs/dev/PLAN.md section 2)."""
         identity = await proxy.get_identity()
         assert identity.degrees_of_freedom == 7
         assert identity.arm_type

@@ -1,6 +1,6 @@
 # Is the AC i2rt fork behind upstream?
 #
-# We pin AccelerationConsortium/i2rt @ macos-gs-usb-support by SHA (PLAN.md
+# We pin AccelerationConsortium/i2rt @ macos-gs-usb-support by SHA (docs/dev/PLAN.md
 # §2A). That fork carries one commit — macOS CAN support — and the standing
 # obligation is to notice when upstream has moved on, so a rebase is a
 # decision rather than a surprise.

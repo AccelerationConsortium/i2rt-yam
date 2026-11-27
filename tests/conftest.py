@@ -1,4 +1,4 @@
-"""Shared pytest configuration: the opt-in hardware flag scheme (TEST_PLAN.md section 5).
+"""Shared pytest configuration: the opt-in hardware flag scheme (docs/dev/TEST_PLAN.md section 5).
 
 Principle 0.1: nothing moves by accident. Every test that touches hardware is
 opt-in behind an explicit flag, and the flags are layered so each one unlocks

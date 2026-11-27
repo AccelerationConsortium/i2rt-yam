@@ -1,4 +1,4 @@
-"""Unit tests for io/_types.py (TEST_PLAN.md section 2).
+"""Unit tests for io/_types.py (docs/dev/TEST_PLAN.md section 2).
 
 JointVector is the single place the flat i2rt array layout
 ``[j1..j6 radians, gripper 0..1]`` is assembled and taken apart; these tests

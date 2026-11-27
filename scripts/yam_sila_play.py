@@ -181,7 +181,7 @@ async def locate(name: str, timeout_s: float) -> tuple[str, int, bool]:
     print(f"discovering {name!r} on the network ...", flush=True)
     try:
         client = await Client.discover(name=name, timeout=timeout_s * 1000)
-    except (TimeoutError, asyncio.TimeoutError):
+    except TimeoutError:
         sys.exit(
             f"error: no SiLA server named {name!r} found in {timeout_s:.0f}s.\n"
             "       Is the connector running? Pass --host/--port to skip discovery."

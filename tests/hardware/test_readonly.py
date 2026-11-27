@@ -27,7 +27,7 @@ class TestIdentity:
         assert identity.gripper_type == hardware_config.gripper_type
 
     async def test_joint_limits_are_the_raw_model_limits(self, arm):
-        """Not i2rt's widened runtime values -- see PLAN.md finding 9."""
+        """Not i2rt's widened runtime values -- see docs/dev/PLAN.md finding 9."""
         identity = await arm.get_identity()
         assert len(identity.joint_limits) == io.N_ARM_JOINTS
         for lower, upper in identity.joint_limits:
