@@ -1,10 +1,10 @@
 # YAM hardware acceptance record
 
-The signed bench record for this connector. **A hardware combination is not "verified" in the README until it has a completed, signed entry here.** Green CI is necessary, never sufficient: the suite has already caught one bug class (`get_joint_state`) that passes in simulation and fails only on hardware.
+The signed bench record for this connector. **A hardware combination is not "verified" in the README until it has a completed, signed entry here.** Green CI is necessary, never sufficient.
 
-> **Status: no acceptance run has been performed yet.** Everything below is an empty template, to be filled in on the bench. It records tiers 5–6 of [`testing.md`](./testing.md); the pytest flags for each block are listed with it. Copy the whole "Run record" section for each new run — records are append-only, never edited after sign-off.
+> **Status: no acceptance run has been performed yet.** Everything below is an empty template. It records tiers 5–6 of [`testing.md`](./testing.md). Copy the whole "Run record" section for each run; records are append-only, never edited after sign-off.
 
-Before starting, read the README Safety section end to end. In particular: have a plan for the boot-time gripper motion (block 2), and do not run block 6 unless the arm is cradled or resting — **it will fall**.
+Read [`safety.md`](./safety.md) first. Have a plan for the boot-time gripper motion (block 2), and do not run block 6 unless the arm is cradled or resting: **it will fall**.
 
 ---
 

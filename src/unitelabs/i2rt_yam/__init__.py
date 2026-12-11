@@ -4,7 +4,7 @@ SiLA 2 connector for the I2RT YAM 6-DOF robot arm.
 The connector is a thin async shell over the ``i2rt`` SDK: :mod:`~.io` owns
 everything that talks to the robot, :mod:`~.features` maps that onto SiLA, and
 this module wires the two together. See ``docs/i2rt_integration.md`` for the
-reuse rationale and ``docs/safety_model.md`` for what the safety layers do and
+reuse rationale and ``docs/safety.md`` for what the safety layers do and
 do not cover.
 """
 
