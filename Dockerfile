@@ -34,5 +34,4 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Reset the entrypoint, don't invoke `uv`
 ENTRYPOINT []
 
-# Not `connector start`: i2rt pins click<8.2, which breaks the CDK CLI.
 CMD [ "python", "-m", "unitelabs.i2rt_yam" ]

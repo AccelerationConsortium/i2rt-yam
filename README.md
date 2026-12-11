@@ -83,7 +83,7 @@ The bench scripts in `scripts/` (`yam_teach.py`, `yam_sila_play.py`) also need `
 
 ### Configuration
 
-Set keys as environment variables with a `YAM_` prefix and the name upper-cased, for example `YAM_USE_SIMULATOR=false YAM_MAX_JOINT_VELOCITY=0.3 YAM_HOME_POSITION=0,0.1,0,0,0,0`. The CDK's `config` CLI and its `config.json` loading are not available here (see the click note below).
+Set keys as environment variables with a `YAM_` prefix and the name upper-cased, for example `YAM_USE_SIMULATOR=false YAM_MAX_JOINT_VELOCITY=0.3 YAM_HOME_POSITION=0,0.1,0,0,0,0`.
 
 | Key | Default | Notes |
 |---|---|---|
@@ -110,9 +110,11 @@ uv run python -m unitelabs.i2rt_yam                          # simulator
 YAM_USE_SIMULATOR=false uv run python -m unitelabs.i2rt_yam  # real arm
 ```
 
+Each release also publishes an image, `ghcr.io/accelerationconsortium/i2rt-yam:<version>`. It needs host networking for zeroconf and the CAN device for the real arm.
+
 The SiLA server announces itself as `I2RT YAM` over zeroconf; point the [SiLA Browser](https://gitlab.com/unitelabs/sila2/sila-browser) or any SiLA client at it. Ctrl-C shuts down and releases the arm.
 
-The CDK's `connector` and `config` CLIs fail at import here: i2rt pins `click<8.2.0`, and the CDK's CLI uses a click 8.2 option parameter (`TypeError: ... unexpected keyword argument 'deprecated'`). `python -m unitelabs.i2rt_yam` calls the same `run(create_app)` entry point without the CLI. Re-check on any i2rt or CDK bump.
+i2rt pins `click<8.2.0`, which breaks the CDK's `connector` and `config` CLIs; `pyproject.toml` overrides it to `click>=8.2.0`. `python -m unitelabs.i2rt_yam` calls the same `run(create_app)` entry point without the CLI.
 
 ### Teaching positions
 
