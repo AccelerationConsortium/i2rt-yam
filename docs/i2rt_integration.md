@@ -136,7 +136,13 @@ This applies to our `CollisionChecker` and to i2rt's `_has_self_collision` alike
 
 i2rt widens the limits it *reports and clips to* by ±0.15 rad, but its IK does not follow suit: mink's default `ConfigurationLimit` constrains solutions to the raw MJCF joint ranges. IK output therefore always passes our raw-limit pre-flight validation, and deriving validation from the widened limits would create a band of targets that IK can never reach but commands would accept. One more reason validation reads the XML (see [`safety_model.md`](./safety_model.md)).
 
-### 6. `SimRobot` divergence — the compat surface
+### 6. Data layout
+
+`num_dofs` is 7: six arm joints plus the gripper at index 6. The command vector is `[j1..j6 radians, gripper 0..1]`. `get_observations()` splits them: `joint_pos`/`joint_vel`/`joint_eff` are the six arm joints, `gripper_pos`/`gripper_vel`/`gripper_eff` are separate scalars. `io/_types.py` (`JointVector`) is the one place the flat array is assembled and taken apart.
+
+CDK note: `constraints.SIUnit` has no radian; angles are `SIUnit.DIMENSIONLESS` with unit label `rad`. Motion commands use `sila.ExecutionMode.SINGLE`.
+
+### 7. `SimRobot` divergence — the compat surface
 
 `use_simulator: true` is the default and the primary CI path, so every gap below needs a shim or a typed "not supported in simulation" error (`io/simulator_compat.py`, in development):
 

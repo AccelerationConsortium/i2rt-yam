@@ -67,10 +67,7 @@ class I2rtYamConfig(ConnectorBaseConfig):
     """Gate motion on the SELF-collision check. Does not cover bench, deck, or labware."""
 
     max_joint_velocity: float = 0.35
-    """rad/s. The only rate limit anywhere in the stack -- setting it high removes it.
-
-    Matches ``scripts/yam_play.py``'s default, so a path plays at the same speed
-    whether it is driven over SiLA or from the bench CLI."""
+    """rad/s. The only rate limit anywhere in the stack -- setting it high removes it."""
 
     use_coulomb_friction: bool = False
     """

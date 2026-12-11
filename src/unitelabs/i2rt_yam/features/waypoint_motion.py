@@ -5,9 +5,8 @@ The connector stores nothing: the client sends the poses it wants and the arm
 executes them. Where those poses came from -- taught at the bench, computed,
 read from a file the client owns -- is not the connector's concern.
 
-This is the SiLA equivalent of what ``scripts/yam_play.py`` does locally, with
-the same validation: the whole sequence is checked before the arm moves, so a
-bad waypoint fails with the arm stationary rather than stranded mid-transfer.
+The whole sequence is validated before the arm moves, so a bad waypoint
+fails with the arm stationary rather than stranded mid-transfer.
 """
 
 import dataclasses
