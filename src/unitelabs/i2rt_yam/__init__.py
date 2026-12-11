@@ -3,8 +3,9 @@ SiLA 2 connector for the I2RT YAM 6-DOF robot arm.
 
 The connector is a thin async shell over the ``i2rt`` SDK: :mod:`~.io` owns
 everything that talks to the robot, :mod:`~.features` maps that onto SiLA, and
-this module wires the two together. See ``docs/dev/PLAN.md`` for the reuse rationale and
-``docs/safety_model.md`` for what the safety layers do and do not cover.
+this module wires the two together. See ``docs/i2rt_integration.md`` for the
+reuse rationale and ``docs/safety_model.md`` for what the safety layers do and
+do not cover.
 """
 
 import collections.abc
@@ -81,7 +82,7 @@ class I2rtYamConfig(ConnectorBaseConfig):
     """
 
     home_position: list[float] | None = None
-    """Six joint angles used by ``Home``; ``None`` means all-zero."""
+    """Six joint angles used by ``Home``. Unset, ``Home`` raises: all-zero is not assumed safe."""
 
     default_move_duration_s: float = 2.0
     control_dt: float = 0.005

@@ -1,4 +1,4 @@
-"""Fixtures for hardware-in-the-loop tests (docs/dev/TEST_PLAN.md tiers 5-6).
+"""Fixtures for hardware-in-the-loop tests (tiers 5-6, docs/testing.md).
 
 Every test in this package is opt-in behind the flags declared in the parent
 ``conftest.py``; nothing here runs on a default ``pytest`` invocation.

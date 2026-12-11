@@ -2,8 +2,8 @@
 SiLA2 feature for YAM arm joint motion.
 
 Joint-space control of the six arm joints: interpolated moves with live
-progress, the safety commands from docs/dev/PLAN.md §5 (halt / relax / emergency stop /
-recover), and streamed joint state. Backed by :class:`~..io.RobotProxy`, the
+progress, the safety commands (halt / relax / emergency stop / recover), and
+streamed joint state. Backed by :class:`~..io.RobotProxy`, the
 single owner of the command path — this feature never touches ``i2rt``
 directly.
 """

@@ -1,7 +1,7 @@
 # The gate — runs on every push/PR to main.
 #
-# Covers test tiers 1–4 (contract, unit, simulator, integration; see
-# docs/dev/TEST_PLAN.md). Hardware tiers 5–6 need a physical arm and CAN adapter,
+# Covers test tiers 1–3 (contract, unit, simulator; see docs/testing.md).
+# Hardware tiers 5–6 need a physical arm and CAN adapter,
 # which hosted runners do not have; they run on a bench machine and are
 # recorded in docs/yam_acceptance.md. Green here is necessary, never
 # sufficient.
@@ -29,7 +29,7 @@ jobs:
           # hardware. It catches the two things that break without one:
           # the `import mujoco.viewer` -> glfw/GL import path, and gs_usb /
           # pyusb being importable at all (i2rt imports them but does not
-          # declare them; we declare them ourselves — docs/dev/PLAN.md §2A).
+          # declare them; we declare them ourselves — docs/i2rt_integration.md).
           - { os: macos-15, python: "3.11" }
 
     steps:
@@ -45,7 +45,7 @@ jobs:
         run: uv python install ${{ matrix.python }}
 
       # i2rt depends on ruckig==0.15.3, which is sdist-only and compiles from
-      # source — the most likely cause of a first-run red build (docs/dev/CI_PLAN.md §1).
+      # source — the most likely cause of a first-run red build.
       - name: Install system dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -57,9 +57,8 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install libusb
 
-      # The sila group is not installed: sila-toolkit lives in the private
-      # uoroboros repo, which this runner cannot clone. Only the bench scripts
-      # use it, not src or tests.
+      # The sila group is not installed: sila-toolkit (from the uoroboros repo)
+      # is an opt-in group for the bench scripts only, not src or tests.
       - name: Install dependencies
         run: uv sync --all-extras
 
@@ -78,9 +77,9 @@ jobs:
         run: uv run --no-sync ruff format --check src tests
 
       # The default pytest run touches no motors on any platform — hardware
-      # tests are opt-in behind explicit flags (docs/dev/TEST_PLAN.md §5) and their
+      # tests are opt-in behind explicit flags (docs/testing.md) and their
       # markers skip by default.
-      - name: Test (tiers 1–4)
+      - name: Test (tiers 1–3)
         run: uv run --no-sync pytest --cov=src --cov-report=term --cov-report=xml --junit-xml=junit.xml
 
       - name: Upload coverage

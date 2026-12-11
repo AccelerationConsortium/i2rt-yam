@@ -3,7 +3,7 @@
 These run against i2rt's real ``SimRobot`` (MuJoCo), not a mock, so they
 exercise the same code path the connector uses on hardware -- minus CAN.
 
-What they cannot catch is recorded in docs/dev/TEST_PLAN.md: the simulator implements
+What they cannot catch is recorded in docs/testing.md: the simulator implements
 things hardware does not (``get_joint_state``) and copies defensively where
 hardware does not, so green here is necessary and not sufficient.
 """
@@ -62,7 +62,7 @@ async def releasable_proxy():
 
 class TestObservation:
     async def test_identity_fills_the_gaps_simrobot_leaves(self, proxy):
-        """SimRobot.get_robot_info omits arm_type/gripper_type/kp/kd (docs/dev/PLAN.md section 2)."""
+        """SimRobot.get_robot_info omits arm_type/gripper_type/kp/kd (docs/i2rt_integration.md, SimRobot divergence)."""
         identity = await proxy.get_identity()
         assert identity.degrees_of_freedom == 7
         assert identity.arm_type
@@ -139,14 +139,14 @@ class TestMotion:
 
 class TestPreflightRejection:
     async def test_rejects_target_inside_widened_but_outside_raw_limits(self, proxy):
-        """Finding 9: i2rt widens limits by 0.15 rad; we validate against the raw model."""
+        """i2rt widens limits by 0.15 rad; we validate against the raw model."""
         start = await proxy.get_state()
         outside = io.JointVector(joints=(0.0, -0.1, 0.0, 0.0, 0.0, 0.0), gripper=start.gripper)
         with pytest.raises(io.JointLimitError):
             await proxy.run_move(outside, 2.0, None)
 
     async def test_rejects_a_move_that_would_exceed_max_velocity(self, proxy):
-        """Finding 6: nothing in i2rt rate-limits the arm."""
+        """Nothing in i2rt rate-limits the arm."""
         start = await proxy.get_state()
         target = io.JointVector(joints=(1.0, 1.0, 0.5, 0.0, 0.0, 0.0), gripper=start.gripper)
         with pytest.raises(io.VelocityLimitError):
@@ -155,12 +155,12 @@ class TestPreflightRejection:
 
 class TestTorqueRelease:
     async def test_emergency_stop_is_gated_by_default(self, proxy):
-        """Finding 3: releasing torque drops the arm, so it is opt-in per deployment."""
+        """Releasing torque drops the arm, so it is opt-in per deployment."""
         with pytest.raises(io.TorqueReleaseNotAllowedError):
             await proxy.emergency_stop()
 
     async def test_release_then_recover_round_trip(self, releasable_proxy):
-        """Finding 3: after release, motion must FAIL loudly rather than silently no-op."""
+        """After release, motion must FAIL loudly rather than silently no-op."""
         await releasable_proxy.emergency_stop()
         assert releasable_proxy.machine_state() is io.MachineState.TORQUE_RELEASED
 

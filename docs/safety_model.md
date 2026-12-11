@@ -2,7 +2,7 @@
 
 The long-form version of the README's Safety section. The README tells an operator what to do; this document explains why the connector is built the way it is, with references to the i2rt source facts each decision rests on (verified against the pinned fork, `AccelerationConsortium/i2rt @ a4acb6ba`; see [`i2rt_integration.md`](./i2rt_integration.md)).
 
-**Status:** the mechanisms described here are implemented in `src/unitelabs/i2rt_yam/io/` (`safety.py`, `gripper.py`, `_errors.py`). The SiLA feature layer that exposes them (`Halt`/`Relax`/`EmergencyStop`/`Recover`, the move commands) is still being implemented. Nothing here has been validated on physical hardware yet — see [`yam_acceptance.md`](./yam_acceptance.md).
+**Status:** the mechanisms described here are implemented in `src/unitelabs/i2rt_yam/io/` and exposed by the four registered SiLA features (`tests/test_create_app.py`). Nothing here has been validated on physical hardware yet — see [`yam_acceptance.md`](./yam_acceptance.md).
 
 ## The premise
 
@@ -40,7 +40,7 @@ So a SiLA client sending `MoveToJointPositions(far_away_target, duration=0.05)` 
 - **Pre-flight:** `max |Δq| / duration` is checked against `max_joint_velocity` before any command is issued; violations raise a typed `VelocityLimitError`.
 - **Per tick:** the move loop interpolates at `control_dt` so no single commanded step implies more than the limit.
 
-`max_joint_velocity` is a **required** config key with no default, on purpose. Any default we picked would either be uselessly slow for real work or fast enough to be a policy decision someone never consciously made. Forcing the key means every deployment states its own answer. The gripper is exempt from the joint-velocity check: its command is in normalized `[0, 1]` units and its motor is closed-loop force-limited by i2rt's `GripperForceLimiter`, so a joint-speed bound is meaningless there.
+`max_joint_velocity` defaults to 0.35 rad/s, the speed the bench scripts were taught and replayed at; every deployment should set it deliberately. The gripper is exempt from the joint-velocity check: its command is in normalized `[0, 1]` units and its motor is closed-loop force-limited by i2rt's `GripperForceLimiter`, so a joint-speed bound is meaningless there.
 
 Note that this limit is the **only** rate limit in the entire stack. Setting it high is equivalent to removing it.
 
@@ -54,7 +54,7 @@ Sweeping is not optional. Unlike joint limits — a convex box, where a line bet
 
 What it deliberately skips — the same contact filtering i2rt applies:
 
-- **Contacts involving plane geoms.** The ground plane in the model never registers, so a pose driving the end-effector through the floor is reported collision-free. Our tier 3 tests assert this gap *exists*, precisely so the documentation cannot silently rot into overclaiming.
+- **Contacts involving plane geoms.** The ground plane in the model never registers, so a pose driving the end-effector through the floor is reported collision-free. No test asserts this gap yet; it is documented so it is not discovered on the bench.
 - **Contacts between adjacent (parent-child) bodies.** Necessary to avoid false positives at every joint, but it means link-to-neighbouring-link contact is also invisible.
 
 And the deeper limitation: **the model only contains the arm.** The bench, the deck, labware, rails, other instruments, and people are not in the MuJoCo scene, so no amount of checking can see them. The gate protects the arm from tangling with itself — nothing more. Environment collision checking would be new scope (adding scene geoms to the model), not reuse; until someone builds that, motion planning around obstacles is entirely the operator's job, and the safe workflow is conservative teach-and-replay of hand-guided poses.
@@ -81,7 +81,7 @@ The mitigation is `gripper_limits_override`: after a first calibration, persist 
 
 ## Silent control-thread death
 
-i2rt's own watchdogs (motor-chain liveness, runtime joint-limit re-check, the >25 Nm gravity-torque guard) all raise **inside** i2rt's background control thread. No caller is notified: state reads keep returning stale-but-plausible data, and commands go nowhere. The connector therefore polls thread health explicitly (`io/health.py`, in development) and drives `MachineStatus` to `ERROR`, failing in-flight commands with `RobotUnavailableError` instead of letting them succeed against a dead loop. This is not a safety *actuation* concern — a dead control loop leaves the motors in their last commanded state — but it is a safety *reporting* concern: an operator acting on stale joint positions is acting on fiction.
+i2rt's own watchdogs (motor-chain liveness, runtime joint-limit re-check, the >25 Nm gravity-torque guard) all raise **inside** i2rt's background control thread. No caller is notified: state reads keep returning stale-but-plausible data, and commands go nowhere. The connector therefore polls thread health explicitly (`io/health.py`) and drives `MachineStatus` to `ERROR`, failing in-flight commands with `RobotUnavailableError` instead of letting them succeed against a dead loop. This is not a safety *actuation* concern — a dead control loop leaves the motors in their last commanded state — but it is a safety *reporting* concern: an operator acting on stale joint positions is acting on fiction.
 
 ## Summary of ownership
 

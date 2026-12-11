@@ -1,6 +1,6 @@
 """Tier 6: the macOS gs_usb CAN backend. Requires ``--macos-can``.
 
-The AC fork's macOS support (docs/dev/PLAN.md §2A) is one commit with no field history.
+The AC fork's macOS support (docs/i2rt_integration.md) is one commit with no field history.
 Each defect it fixes presents identically as "the motors are dead", so a
 working read is the only way to tell the backend apart from broken hardware:
 
@@ -40,7 +40,7 @@ class TestBackendSelection:
         assert "gs_usb" in source
 
     def test_gs_usb_dependencies_are_importable(self):
-        """i2rt imports these but does not declare them; we do (docs/dev/PLAN.md §2A)."""
+        """i2rt imports these but does not declare them; we do (docs/i2rt_integration.md)."""
         _require_darwin()
         pytest.importorskip("usb.core", reason="pyusb missing -- `brew install libusb` and reinstall extras")
         pytest.importorskip("gs_usb", reason="gs_usb missing")
