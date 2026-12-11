@@ -20,9 +20,9 @@ Leaving this script does not drop the arm: the connector keeps it in gravity
 comp. Stopping the connector does -- it releases torque and the arm falls
 (README "The stop commands"), so support the arm before you stop it.
 
-Unlike the legacy ``scripts/yam_setup.py``, there is no ``hold`` for teaching
-while carrying: every connector gripper command moves through ``run_move``,
-which commands the arm joints too and stiffens the arm.
+There is no way to teach while carrying: every connector gripper command
+moves through ``run_move``, which commands the arm joints too and stiffens
+the arm.
 """
 
 from __future__ import annotations

@@ -28,9 +28,6 @@
   "python.analysis.supportDocstringTemplate": true,
   "python.analysis.autoImportCompletions": true,
   "python.analysis.autoFormatStrings": true,
-  // Windsurf Pyright extension configuration
-  "windsurfPyright.analysis.typeCheckingMode": "basic",
-  "windsurfPyright.analysis.useTypingExtensions": true,
   "python.venvPath": "${workspaceFolder}/.venv",
   // ruff extension configuration
   "ruff.nativeServer": "on",

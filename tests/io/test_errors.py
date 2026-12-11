@@ -1,7 +1,7 @@
 """Unit tests for io/_errors.py (docs/dev/TEST_PLAN.md section 2).
 
 The io layer's contract is that every failure it raises descends from
-``YamError`` (API_BRIEF.md hard rule 4: no bare i2rt exceptions escape). The
+``YamError`` (no bare i2rt exception escapes the io layer). The
 feature layer and its ``except YamError`` boundaries rely on that single root.
 """
 

@@ -115,11 +115,6 @@ chose, possibly holding labware.
 - `Relax` is **not** a safe parking state for shutdown. It holds against
   gravity only while the connector is running.
 
-The bench scripts guard this deliberately: `scripts/yam_play.py` calls
-`release()` in its `finally` and gates it behind a confirmation prompt, with
-the comment *"close() stops the control thread and the arm falls."* The
-connector has no equivalent gate.
-
 Options under consideration, none yet implemented: move to a configured
 shutdown pose before closing; require an explicit shutdown command; or accept
 the behaviour and require mechanical support in every deployment. Each trades
