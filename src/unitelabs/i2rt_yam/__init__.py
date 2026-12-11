@@ -127,7 +127,7 @@ def _apply_env_overrides(config: I2rtYamConfig) -> None:
             log.warning("Ignoring malformed %s%s=%r", _ENV_PREFIX, field.name.upper(), raw)
 
 
-async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.AsyncGenerator[Connector, None]:
+async def create_app(config: I2rtYamConfig | None = None) -> collections.abc.AsyncGenerator[Connector]:
     """
     Build the connector application.
 

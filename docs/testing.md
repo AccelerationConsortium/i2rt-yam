@@ -98,7 +98,7 @@ The gs_usb path is one commit with no field history. Each failure mode it claims
 
 ## What CI covers
 
-[`test.yml`](../.github/workflows/test.yml) runs on every push and PR to `main`, on Ubuntu 22.04 and macOS 15 (Python 3.11): a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import), `ruff` lint and format, then the default `pytest` run (tiers 1 to 3) with coverage reported as an artifact.
+[`test.yml`](../.github/workflows/test.yml) runs on every push and PR to `main`, on Ubuntu 22.04 and macOS 15 (Python 3.13): a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import), `ruff` lint and format, then the default `pytest` run (tiers 1 to 3) with coverage reported as an artifact.
 
 The macOS leg exists to catch import-time breakage only: there is no CAN adapter on a hosted runner.
 

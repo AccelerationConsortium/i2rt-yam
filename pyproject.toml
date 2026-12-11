@@ -17,14 +17,14 @@ classifiers = [
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Human Machine Interfaces",
     "Topic :: System :: Hardware",
     "Topic :: System :: Hardware :: Universal Serial Bus (USB)",
 ]
-requires-python=">=3.11,<3.12"
+requires-python=">=3.13,<3.14"
 dependencies=[
-    "unitelabs-cdk~=0.13.6",
+    "unitelabs-cdk~=0.19.0",
     # AC fork @ macos-gs-usb-support, pinned by SHA (never by branch) -- see docs/i2rt_integration.md.
     # For local dev against the sibling checkout: uv pip install -e ../i2rt
     "i2rt @ git+https://github.com/AccelerationConsortium/i2rt.git@a4acb6ba98844b1d698c042376d24e9bc7566918",
@@ -60,7 +60,7 @@ dev = [
 # rather than failing. A group, not an extra, and not a default group, so a
 # plain `uv sync --all-extras` leaves it out: it comes from the uoroboros
 # repo. Bench users opt in with `uv sync --all-extras --group sila`.
-sila = ["sila-toolkit"]
+sila = ["sila-kit"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -199,11 +199,14 @@ build-constraint-dependencies = ["scikit-build-core<0.10"]
 # python-can 4.5.0 (hard-pinned by i2rt) caps msgpack <1.2, which has known
 # vulnerabilities. python-can only imports msgpack in its udp_multicast
 # interface, which this connector never uses; portal (i2rt) works with 1.2.
-override-dependencies = ["msgpack>=1.2.3"]
+# i2rt caps click <8.2.0, which unitelabs-cdk >=0.18 cannot use. i2rt only
+# imports click in devices/config_passive_encoder.py, outside the package.
+override-dependencies = ["msgpack>=1.2.3", "click>=8.2.0"]
 
 [tool.uv.sources]
 # Pinned by SHA, never by branch.
-sila-toolkit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", rev = "0af7120578f3a4ac7b7b78d2613e88c4171f0a57", subdirectory = "packages/sila-toolkit" }
+# sila-kit v0.10.0.
+sila-kit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", rev = "880cb985880c92cdd9d1d6c65500bc35a85f7d87", subdirectory = "packages/sila-kit" }
 
 [build-system]
 requires = ["hatchling"]

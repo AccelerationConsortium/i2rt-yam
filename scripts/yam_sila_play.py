@@ -35,7 +35,7 @@ import sys
 import traceback
 import typing
 
-from sila_toolkit import SilaConnectionError, connect_sila
+from sila_kit import SilaConnectionError, connect_sila
 
 WAYPOINT_FEATURE = "ca.accelerationconsortium/robots/WaypointMotionController/v1"
 ARM_FEATURE = "ca.accelerationconsortium/robots/ArmMotionController/v1"
@@ -48,7 +48,7 @@ TIMEOUT_S = 15.0
 CONNECT_RETRIES = 3
 """Connect attempts before giving up."""
 
-CONNECT_BACKOFF_S = 2.0
+CONNECT_BACKOFF_MS = 2000
 """Base backoff between connect attempts; connect_sila scales it per attempt."""
 
 SERVER_NAME = "I2RT YAM"
@@ -246,7 +246,7 @@ async def play(args: argparse.Namespace, points: list[dict], names: list[str]) -
             tls=tls,
             timeout_ms=TIMEOUT_S * 1000,
             max_retries=CONNECT_RETRIES,
-            backoff_s=CONNECT_BACKOFF_S,
+            backoff_ms=CONNECT_BACKOFF_MS,
         )
     except SilaConnectionError as error:
         print(f"error: {error}", file=sys.stderr)
