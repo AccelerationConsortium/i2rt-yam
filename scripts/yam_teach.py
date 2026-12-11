@@ -34,12 +34,12 @@ import pathlib
 import sys
 import traceback
 
-from sila_toolkit import SilaConnectionError, connect_sila
+from sila_kit import SilaConnectionError, connect_sila
 
 from yam_sila_play import (
     ARM_FEATURE,
     ARM_JOINTS,
-    CONNECT_BACKOFF_S,
+    CONNECT_BACKOFF_MS,
     CONNECT_RETRIES,
     DISCOVERY_TIMEOUT_S,
     GRIP_STEPS,
@@ -216,7 +216,7 @@ async def run(args: argparse.Namespace) -> int:
             tls=tls,
             timeout_ms=TIMEOUT_S * 1000,
             max_retries=CONNECT_RETRIES,
-            backoff_s=CONNECT_BACKOFF_S,
+            backoff_ms=CONNECT_BACKOFF_MS,
         )
     except SilaConnectionError as error:
         print(f"error: {error}", file=sys.stderr)

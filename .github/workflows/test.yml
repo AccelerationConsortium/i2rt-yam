@@ -23,14 +23,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, python: "3.11" } # production target
+          - { os: ubuntu-22.04, python: "3.13" } # production target
           # macOS (arm64) exists to catch import-time breakage ONLY — there is
           # no CAN adapter on a hosted runner, so nothing here touches
           # hardware. It catches the two things that break without one:
           # the `import mujoco.viewer` -> glfw/GL import path, and gs_usb /
           # pyusb being importable at all (i2rt imports them but does not
           # declare them; we declare them ourselves — docs/i2rt_integration.md).
-          - { os: macos-15, python: "3.11" }
+          - { os: macos-15, python: "3.13" }
 
     steps:
       - uses: actions/checkout@v6
@@ -57,7 +57,7 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install libusb
 
-      # The sila group is not installed: sila-toolkit (from the uoroboros repo)
+      # The sila group is not installed: sila-kit (from the uoroboros repo)
       # is an opt-in group for the bench scripts only, not src or tests.
       - name: Install dependencies
         run: uv sync --all-extras

@@ -64,7 +64,7 @@ A halted move reports success with its last progress value below 1.0, not a canc
 
 ### Prerequisites
 
-Python 3.11 and [uv](https://docs.astral.sh/uv/). Then, per platform:
+Python 3.13 and [uv](https://docs.astral.sh/uv/). Then, per platform:
 
 - **Linux (production target, Ubuntu 22.04):** `sudo apt-get install -y build-essential cmake` (i2rt's `ruckig` dependency compiles from source), and bring up the bus with `sudo ip link set can0 up type can bitrate 1000000` (repeat after reboot, or persist via systemd/netplan). For persistent device names use the i2rt repo's `devices/install_devices.sh`.
 - **macOS (development only):** `brew install libusb` for a CANable/candleLight (gs_usb) adapter. Missing libusb presents as `usb.core.NoBackendError: No backend available`. The `gs-usb` and `pyusb` packages come from this project's `pyproject.toml`; i2rt imports them but does not declare them.
@@ -79,7 +79,7 @@ cd i2rt-yam
 uv sync --all-extras
 ```
 
-The bench scripts in `scripts/` (`yam_teach.py`, `yam_sila_play.py`) also need `sila-toolkit` from the [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo, an opt-in group: `uv sync --all-extras --group sila`. The connector itself does not use it.
+The bench scripts in `scripts/` (`yam_teach.py`, `yam_sila_play.py`) also need `sila-kit` from the [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo, an opt-in group: `uv sync --all-extras --group sila`. The connector itself does not use it.
 
 ### Configuration
 
