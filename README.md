@@ -17,7 +17,7 @@ Two layers with a hard import boundary:
 | Hardware | `src/unitelabs/i2rt_yam/io/` | wraps i2rt; never imports `unitelabs` |
 | SiLA | `src/unitelabs/i2rt_yam/features/` | CDK features; never imports `i2rt` |
 
-The `io/` layer runs a single dedicated worker thread that owns all motion (i2rt is synchronous and thread-based; the CDK is asyncio). Command and observation paths are split so state reads never block behind a move, `Halt` preempts the command queue, and cancellation is a `threading.Event` checked every control tick. The motion loop mirrors i2rt's own `_control_loop` shape — IK (phase 2) → self-collision gate → `command_joint_pos` — at the same 5 ms control interval; all low-level safety (joint-limit clipping, gravity compensation, gripper force limiting) stays in i2rt's `command_joint_pos` path.
+The `io/` layer runs a single dedicated worker thread that owns all motion (i2rt is synchronous and thread-based; the CDK is asyncio). Command and observation paths are split so state reads never block behind a move, `Halt` preempts the command queue, and cancellation is a `threading.Event` checked every control tick. The motion loop mirrors i2rt's own `_control_loop` shape — self-collision gate → `command_joint_pos` — at the same 5 ms control interval; all low-level safety (joint-limit clipping, gravity compensation, gripper force limiting) stays in i2rt's `command_joint_pos` path.
 
 The simulator (`use_simulator: true`, the default) is i2rt's own MuJoCo-backed `SimRobot`, not a mock — using their simulator and kinematics is deliberate, maximal reuse.
 
@@ -28,25 +28,30 @@ The simulator (`use_simulator: true`, the default) is i2rt's own MuJoCo-backed `
 | Arm | Gripper | Host / CAN path | Verification status |
 |---|---|---|---|
 | YAM | LINEAR_4310 | Ubuntu 22.04, SocketCAN (`can0`) | **Not validated** — production target, awaiting first acceptance run |
-| YAM | LINEAR_4310 | macOS 14 (arm64), CANable/candleLight via gs_usb | **Not validated** — development platform only; the gs_usb path has no field history |
+| YAM | LINEAR_4310 | macOS 15 (arm64), CANable/candleLight via gs_usb | **Not validated** — development platform only; the gs_usb path has no field history |
 | — (simulation) | — | i2rt `SimRobot` (MuJoCo), any host | Exercised in CI on every commit; cannot validate hardware behaviour |
 
 ## SiLA features
 
 `originator: ca.accelerationconsortium`, `category: robots`.
 
-**Status: the four phase-1 features below are implemented and registered.** Booting the connector exposes them over SiLA gRPC — `tests/test_create_app.py` asserts all four attach, and registration is where the CDK validates command signatures and response types, so a green boot means the definitions are well-formed. Phases 2–3 (`CartesianController`, `TrajectoryController`) are planned, not present.
+**The four features below are implemented and registered.** Booting the connector exposes them over SiLA gRPC — `tests/test_create_app.py` asserts all four attach, and registration is where the CDK validates command signatures and response types, so a green boot means the definitions are well-formed.
 
 **Not yet validated on physical hardware.** Everything below is verified against i2rt's MuJoCo simulator only; see the verified-hardware table above and `docs/yam_acceptance.md`.
 
-| Feature | Status | Commands / properties |
-|---|---|---|
-| `ArmMotionController` | Phase 1 | `MoveToJointPositions`, `MoveJointsRelative`, `Home` (observable); `Halt`, `Relax`, `EmergencyStop`, `Recover`, `SetGains`; `JointPositions`, `JointVelocities`, `JointTorques`, `MotorTemperatures`, `MachineStatus` (observable); `IsSimulating` |
-| `GripperController` | Phase 1 | `SetGripperPosition` (observable, normalized 0..1), `Open`, `Close`; `GripperPosition`, `GripperEffort`, `GripperLimits`, `GripperType` |
-| `RobotInformation` | Phase 1 | `ArmType`, `GripperType`, `DegreesOfFreedom`, `JointLimits`, `GripperLimits`, `ControlGains`, `CanChannel`, `ConnectorVersion`, `SdkVersion` |
-| `WaypointMotionController` | Phase 1 | `ExecuteWaypoints` (observable, client-supplied points), `ReadCurrentWaypoint`; `ArmJointCount` |
-| `CartesianController` | **Planned — phase 2** | `GetPose`, `MoveToPose`, `MoveRelativeCartesian` |
-| `TrajectoryController` | **Planned — phase 3** | `ExecuteTrajectory`, `StartRecording`/`StopRecording` (MCAP), `ReplayTrajectory` |
+| Feature | Commands / properties |
+|---|---|
+| `ArmMotionController` | `MoveToJointPositions`, `MoveJointsRelative`, `Home` (observable); `Halt`, `Relax`, `EmergencyStop`, `Recover`, `SetGains`; `JointPositions`, `JointVelocities`, `JointTorques`, `MotorTemperatures`, `MachineStatus` (observable); `IsSimulating` |
+| `GripperController` | `SetGripperPosition` (observable, normalized 0..1), `Open`, `Close`; `GripperPosition`, `GripperEffort`, `GripperLimits`, `GripperType` |
+| `RobotInformation` | `ArmType`, `GripperType`, `DegreesOfFreedom`, `JointLimits`, `GripperLimits`, `ControlGains`, `CanChannel`, `ConnectorVersion`, `SdkVersion` |
+| `WaypointMotionController` | `ExecuteWaypoints` (observable, client-supplied points), `ReadCurrentWaypoint`; `ArmJointCount` |
+
+Not yet implemented:
+
+- `CartesianController` (`GetPose`, `MoveToPose`, `MoveRelativeCartesian`)
+- `TrajectoryController` (`ExecuteTrajectory`, MCAP recording and replay)
+- Prometheus metrics
+- Deployment packaging (systemd or Nomad)
 
 Two things are deliberately absent:
 
@@ -65,7 +70,7 @@ Joint-limit clipping on every commanded position (a silent clip, not an error) �
 
 - **Collision with the environment.** The collision gate checks **self**-collision only — the arm colliding with itself. Ground planes and everything not part of the arm's own model are invisible to it. **Nothing in this stack will stop the arm driving into the bench, the deck, labware, or a person.** Plan motions and keep people clear accordingly.
 - **Excessive torque.** i2rt's motor torque clipping is inactive by default (`clip_motor_torque` defaults to infinity, and nothing sets it). If you want a torque ceiling, set `clip_motor_torque` in the config.
-- **Excessive speed — except by our limit.** i2rt applies no velocity limiting to the arm. The only rate limit between a SiLA client and the motors is the connector's own `max_joint_velocity`, which is a required config key precisely so nobody runs with an accidental default. It is configurable — set it thoughtfully.
+- **Excessive speed — except by our limit.** i2rt applies no velocity limiting to the arm. The only rate limit between a SiLA client and the motors is the connector's own `max_joint_velocity` (default 0.35 rad/s). Setting it high is the same as removing it.
 
 ### The stop commands
 
@@ -176,37 +181,31 @@ uv sync --all-extras
 
 Requires Python 3.11.
 
-The bench SiLA clients under `scripts/` (`yam_teach.py`, `yam_sila_play.py`) also need `sila-toolkit`, from the private [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo. With access, add it with `uv sync --all-extras --group sila`. The connector itself does not need it.
+The bench SiLA clients under `scripts/` (`yam_teach.py`, `yam_sila_play.py`) also need `sila-toolkit`, from the [uoroboros](https://github.com/AccelerationConsortium/uoroboros) repo. It is an opt-in dependency group: `uv sync --all-extras --group sila`. The connector itself does not need it.
 
 ### Configuration
 
-```sh
-uv run config show    # describe all configuration values
-uv run config create  # write a config.json to edit (add --path for yaml / another location)
-```
+The connector is configured through environment variables: every key below can be set with a `YAM_` prefix and the name upper-cased (`YAM_USE_SIMULATOR=false`, `YAM_MAX_JOINT_VELOCITY=0.3`, `YAM_HOME_POSITION=0,0.1,0,0,0,0`). The CDK's `config` CLI (`config show`, `config create`) and its `config.json` loading go through the same CLI that the click conflict below breaks, so they are not usable here.
 
-Key configuration values:
+Configuration keys:
 
 | Key | Default | Notes |
 |---|---|---|
 | `use_simulator` | `true` | i2rt `SimRobot` (MuJoCo) — no hardware, no CAN |
 | `can_channel` | `can0` | works on both platforms; gs_usb maps `can0` → index 0 |
-| `can_bustype` | `null` | sets `I2RT_CAN_BUSTYPE`; `null` = auto (socketcan on Linux, gs_usb on macOS); e.g. `slcan` for serial-firmware adapters |
+| `can_bustype` | empty | sets `I2RT_CAN_BUSTYPE`; empty = auto (socketcan on Linux, gs_usb on macOS); e.g. `slcan` for serial-firmware adapters |
 | `arm_type` / `gripper_type` | `yam` / `linear_4310` | validated against i2rt's available arms/grippers |
 | `ee_site` | `grasp_site` | `tcp_site` for the teaching handle |
 | `zero_gravity_mode` | `true` | start compliant |
 | `enable_auto_recovery` | `false` | i2rt default is fail-fast |
 | `collision_checking` | `true` | **self**-collision only — see Safety |
-| `max_joint_velocity` | **required, no default** | rad/s; enforced pre-flight and per control tick. Non-finite values are rejected |
+| `max_joint_velocity` | `0.35` | rad/s; enforced pre-flight and per control tick. The only rate limit in the stack |
+| `use_coulomb_friction` | `false` | add i2rt's per-joint Coulomb friction feedforward; off by i2rt's default |
 | `home_position` | `null` | six joint angles used by `Home`. Unset, `Home` **raises** — all-zeros is not assumed to be safe |
 | `default_move_duration_s` | `2.0` | |
 | `control_dt` | `0.005` | control tick, matches i2rt's own loop |
 | `allow_torque_release` | `false` | gates `EmergencyStop` — see Safety |
 | `gripper_limits_override` | `null` (persist after first calibration) | skips boot-time gripper actuation — see Safety |
-
-Prometheus metrics are **not implemented** (planned for phase 3); there is no `metrics_*` key yet.
-
-Every key can be overridden by environment variable with a `YAM_` prefix and the name upper-cased (`YAM_USE_SIMULATOR`, `YAM_MAX_JOINT_VELOCITY`, `YAM_HOME_POSITION=0,0.1,0,0,0,0`), for deployments that run the connector from defaults.
 
 ### Verify the installation
 
@@ -228,7 +227,7 @@ or any SiLA client at it. `Ctrl-C` shuts down and releases the robot.
 > means either an upstream click bump in i2rt or a dependency override, and
 > neither is worth doing before the pin is re-checked on a rebase.
 
-Interact with it using the [SiLA Browser](https://gitlab.com/unitelabs/sila2/sila-browser). Use `--config-path`/`-cfg` for a config file at a non-default location.
+Interact with it using the [SiLA Browser](https://gitlab.com/unitelabs/sila2/sila-browser).
 
 ### Teaching positions
 
@@ -250,12 +249,11 @@ Both find the connector by its SiLA server name; pass `--host`/`--port` to skip 
 
 ## Testing
 
-The default run touches no motors, on any platform. Hardware tests are opt-in behind explicit flags, each unlocking strictly more physical risk (see `docs/dev/TEST_PLAN.md`).
+The default run touches no motors, on any platform. Hardware tests are opt-in behind explicit flags, each unlocking strictly more physical risk (see [`docs/testing.md`](docs/testing.md)).
 
 ```sh
-# Default run — everything implemented so far: contract tests, io-layer unit
-# tests, and bench-script compatibility tests. Fully offline; nothing moves,
-# no CAN needed.
+# Default run: contract tests, io-layer unit and simulator tests, feature
+# tests. Fully offline; nothing moves, no CAN needed.
 uv run pytest
 
 # Tier 1 only: the i2rt contract tests. Run these first after any change to
@@ -263,17 +261,13 @@ uv run pytest
 # including the *absence* of get_joint_state on MotorChainRobot.
 uv run pytest tests/test_i2rt_contract.py
 
-# Tier 2: unit tests for the io layer, against fakes
-uv run pytest tests/io
-
-# Bench-script compatibility: pins that positions taught with scripts/ today
-# load unchanged in the connector's TaughtPositionStore later
-uv run pytest tests/test_bench_scripts.py
+# Tiers 2 and 3: io-layer tests (unit and against SimRobot) and SiLA feature tests
+uv run pytest tests/io tests/features
 ```
 
-Simulator tests against `SimRobot` (`tests/features`, tier 3) and over-the-wire SiLA integration tests (`tests/integration`, tier 4) land together with the feature layer — see `docs/dev/TEST_PLAN.md` for what each tier covers and, just as importantly, what it cannot catch.
+Over-the-wire SiLA integration tests (tier 4) are not yet written. See [`docs/testing.md`](docs/testing.md) for what each tier covers and, just as importantly, what it cannot catch.
 
-CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs this same default suite on Ubuntu 22.04 and macOS 14 (Python 3.11), preceded by a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import) and `ruff` lint/format checks. A weekly workflow ([`.github/workflows/drift.yml`](.github/workflows/drift.yml)) tracks how far the i2rt fork has fallen behind upstream and re-runs the tier 1 contract tests against upstream `main`, filing tracking issues instead of reddening CI.
+CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs this same default suite on Ubuntu 22.04 and macOS 15 (Python 3.11), preceded by a headless import smoke test (`import mujoco.viewer` pulls in glfw, so a box without GL libraries fails at import) and `ruff` lint/format checks. A weekly workflow ([`.github/workflows/drift.yml`](.github/workflows/drift.yml)) reports when the i2rt fork falls behind upstream `main`, filing a tracking issue instead of reddening CI. It does not run the contract tests against upstream: they import the fork's `can_backend` at collection time and would fail by construction.
 
 Hardware tiers (5–6) run on a bench machine with a physical arm. Each flag has a matching pytest marker; without the flag those tests skip with an explicit reason:
 
@@ -289,7 +283,7 @@ Every bench run is recorded in [`docs/yam_acceptance.md`](docs/yam_acceptance.md
 
 ## Deployment
 
-Deployment packaging (systemd or Nomad on the Linux control PC) is **phase 3 scope and does not exist yet**. Until then, run the connector via `connector start` in a managed session. Whatever supervises it must respect sole CAN ownership: exactly one connector instance per bus, and no i2rt example scripts running alongside it.
+Deployment packaging (systemd or Nomad on the Linux control PC) does not exist yet. Until then, run `python -m unitelabs.i2rt_yam` in a managed session. Whatever supervises it must respect sole CAN ownership (exactly one connector instance per bus, no i2rt example scripts alongside it) and must not restart it unattended: every restart drops the arm.
 
 ## Contribute
 
@@ -308,12 +302,6 @@ Run the checks locally before pushing:
 uv run pytest
 uv run ruff check src tests
 uv run ruff format --check src tests
-```
-
-For development with auto-reload:
-
-```sh
-uv run connector dev --app unitelabs.i2rt_yam:create_app
 ```
 
 Documentation changes ship in the same PR as the behaviour they describe. In particular: any new finding about i2rt goes into `docs/i2rt_integration.md` (and the Safety section if user-visible), and any fork rebase or SHA bump re-verifies the platform claims and the acceptance record.

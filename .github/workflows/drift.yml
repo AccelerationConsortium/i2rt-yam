@@ -1,20 +1,8 @@
-# Is the AC i2rt fork behind upstream?
-#
-# We pin AccelerationConsortium/i2rt @ macos-gs-usb-support by SHA (docs/dev/PLAN.md
-# §2A). That fork carries one commit — macOS CAN support — and the standing
-# obligation is to notice when upstream has moved on, so a rebase is a
-# decision rather than a surprise.
-#
-# Deliberately non-blocking: it files a tracking issue instead of reddening
-# main, because a scheduled job that fails through no change of ours trains
-# people to ignore CI.
-#
-# NOT covered here: whether our API assumptions still hold against upstream.
-# That was a second job, removed because it could not work as written — the
-# contract suite imports the fork's `can_backend` module at collection time,
-# so it errors against upstream by construction and would report a false
-# breakage every week. The honest place to check that is at rebase time, on
-# the rebased SHA, following docs/i2rt_integration.md.
+# Weekly check: is the pinned AccelerationConsortium/i2rt fork behind upstream?
+# Non-blocking: files a tracking issue instead of reddening main. It does not
+# run the contract tests against upstream (they import the fork's can_backend
+# at collection time); that check belongs at rebase time, per
+# docs/i2rt_integration.md.
 name: Upstream drift
 
 on:

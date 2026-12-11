@@ -1,4 +1,4 @@
-"""Unit tests for io/_errors.py (docs/dev/TEST_PLAN.md section 2).
+"""Unit tests for io/_errors.py (tier 2, docs/testing.md).
 
 The io layer's contract is that every failure it raises descends from
 ``YamError`` (no bare i2rt exception escapes the io layer). The

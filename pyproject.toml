@@ -25,11 +25,11 @@ classifiers = [
 requires-python=">=3.11,<3.12"
 dependencies=[
     "unitelabs-cdk~=0.13.6",
-    # AC fork @ macos-gs-usb-support, pinned by SHA (never by branch) -- see docs/dev/PLAN.md 2A.
+    # AC fork @ macos-gs-usb-support, pinned by SHA (never by branch) -- see docs/i2rt_integration.md.
     # For local dev against the sibling checkout: uv pip install -e ../i2rt
     "i2rt @ git+https://github.com/AccelerationConsortium/i2rt.git@a4acb6ba98844b1d698c042376d24e9bc7566918",
     "numpy==2.2.6",  # matches i2rt's hard pin
-    # Imported by i2rt's macOS CAN backend but not declared by it (docs/dev/PLAN.md 2A).
+    # Imported by i2rt's macOS CAN backend but not declared by it (docs/i2rt_integration.md).
     "gs-usb; sys_platform == 'darwin'",
     "pyusb; sys_platform == 'darwin'",
 ]
@@ -59,8 +59,8 @@ dev = [
 # flex-sila-client. Notably it defaults tls=False: the CDK binds an insecure port
 # unless given certificates, and a TLS handshake against a plaintext server hangs
 # rather than failing. A group, not an extra, and not a default group, so a
-# plain `uv sync --all-extras` leaves it out: it comes from the private
-# uoroboros repo. Bench users opt in with `uv sync --all-extras --group sila`.
+# plain `uv sync --all-extras` leaves it out: it comes from the uoroboros
+# repo. Bench users opt in with `uv sync --all-extras --group sila`.
 sila = ["sila-toolkit"]
 
 [tool.pytest.ini_options]
@@ -182,19 +182,8 @@ exclude_also = [
     "\\.\\.\\.",
 ]
 
-[tool.cruft]
-skip = [
-    ".venv/",
-    ".git/",
-    ".ruff_cache/",
-    ".pytest_cache/",
-    ".env",
-    ".uv-cache/",
-    "uv.lock",
-]
-
 [tool.hatch.metadata]
-# required for the direct git reference to the AC i2rt fork (docs/dev/PLAN.md 2A)
+# required for the direct git reference to the AC i2rt fork
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]

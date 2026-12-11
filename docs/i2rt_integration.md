@@ -20,15 +20,14 @@ Robot construction and lifecycle (`get_yam_robot`, `close`) · state reads (`get
 
 | We add | Where | Why |
 |---|---|---|
-| Worker thread + asyncio marshalling | `io/robot_proxy.py` (in development) | i2rt is synchronous and thread-based; the CDK is asyncio. Pure marshalling. |
-| Cancellable move loop mirroring i2rt's `_control_loop` | `io/` motion layer | i2rt's `move_joints` is 50 blocking `time.sleep` steps, uncancellable, with no progress — a trap over a network API. We mirror i2rt's own loop *shape* (gate order, `control_dt`); all low-level safety stays in `command_joint_pos`. Prototyped in `scripts/yam_motion.py`. |
+| Worker thread + asyncio marshalling | `io/robot_proxy.py` | i2rt is synchronous and thread-based; the CDK is asyncio. Pure marshalling. |
+| Cancellable move loop mirroring i2rt's `_control_loop` | `io/` motion layer | i2rt's `move_joints` is 50 blocking `time.sleep` steps, uncancellable, with no progress — a trap over a network API. We mirror i2rt's own loop *shape* (gate order, `control_dt`); all low-level safety stays in `command_joint_pos`. |
 | Velocity / step-rate limiting | `io/safety.py` `LimitValidator` | Genuinely absent from i2rt for the arm (`ruckig` is flow_base/mobile-base only). New, not reimplementation. |
 | Pre-flight limit validation against **raw** XML limits | `io/safety.py` | i2rt silently clips, and its reported limits are widened by ±0.15 rad. See [`safety_model.md`](./safety_model.md). |
 | Gain snapshot + `Recover` | proxy layer | `zero_torque_mode` persistently zeroes `_kp`/`_kd`; i2rt ships no restore path. |
-| Control-thread health monitor | `io/health.py` (in development) | i2rt's watchdogs raise inside their own background thread and tell nobody. |
-| `simulator_compat` shim | `io/simulator_compat.py` (in development) | `SimRobot` diverges from `MotorChainRobot` — see the divergence table below. |
+| Control-thread health monitor | `io/health.py` | i2rt's watchdogs raise inside their own background thread and tell nobody. |
+| `simulator_compat` shim | `io/simulator_compat.py` | `SimRobot` diverges from `MotorChainRobot` — see the divergence table below. |
 | Typed errors → SiLA defined errors | `io/_errors.py` | SiLA needs declared error types; i2rt raises bare `RuntimeError`/`ValueError`/asserts. |
-| Named-position store | `io/teach.py` | Persistence is out of i2rt's scope. |
 | `allow_torque_release` gate | config | Policy, not mechanism. |
 
 ## Collision checking: why we do not use i2rt's
@@ -73,7 +72,7 @@ One commit on top of upstream: macOS CAN support. SocketCAN is a Linux kernel su
 
 **The Linux path is byte-identical to upstream.** The backend substitution is gated on `bustype == "socketcan" and sys.platform == "darwin"`, and both USB shims early-return unless on darwin. Production on Ubuntu is unaffected by the fork's existence.
 
-### Policy (docs/dev/PLAN.md §2A)
+### Policy
 
 1. **Upstream the fix.** It is well-scoped and Linux-neutral — a good PR to `i2rt-robotics/i2rt`. If merged, the fork's reason to exist shrinks to zero and we return to pinning upstream.
 2. **Pin by commit SHA, never by branch name.** A moving branch under a pinned-SHA discipline is the worst of both worlds. The pin lives in `pyproject.toml`; the contract tests verify the installed code actually matches it.
@@ -86,7 +85,7 @@ One commit on top of upstream: macOS CAN support. SocketCAN is a Linux kernel su
 Referenced by the drift workflow's tracking issues; keep it current.
 
 1. Rebase `macos-gs-usb-support` onto upstream `main` in the fork repo.
-2. Re-verify the §2A claims: the darwin gate still exists, the Linux path is still byte-identical (`git diff upstream/main -- . ':!*/can_backend.py' ':!*can_interface.py'` should be empty apart from the one-line call-site change), and `gs_usb`/`pyusb` are still undeclared by i2rt (if upstream declares them, drop our darwin extras).
+2. Re-verify the fork claims above: the darwin gate still exists, the Linux path is still byte-identical (`git diff upstream/main -- . ':!*/can_backend.py' ':!*can_interface.py'` should be empty apart from the one-line call-site change), and `gs_usb`/`pyusb` are still undeclared by i2rt (if upstream declares them, drop our darwin extras).
 3. Run the tier 1 contract tests against the rebased SHA: `uv run pytest tests/test_i2rt_contract.py`. Every failure is an invalidated assumption — fix the connector or the fork, never delete the assertion without understanding what changed.
 4. Bump the SHA in `pyproject.toml` (and the SHA cited at the top of this file), `uv lock`, run the full suite.
 5. Re-read this document and the README safety section for claims tied to specific line numbers or behaviours; update them in the same PR.
@@ -110,11 +109,11 @@ Operational notes:
 - **Channel naming is preserved:** gs_usb enumerates by integer index, and the backend maps trailing digits (`"can0"` → index 0), so `can_channel: can0` is correct on both platforms. Do not "fix" it per platform.
 - **Two undeclared dependencies:** the backend imports `usb.core` (pyusb) and `gs_usb`, but i2rt's `pyproject.toml` declares neither — **this connector declares them itself** (darwin-only markers), plus the `libusb` system library via Homebrew. Missing libusb presents as `usb.core.NoBackendError: No backend available`.
 - **`I2RT_CAN_BUSTYPE`** overrides backend selection (e.g. `slcan` for serial-firmware adapters); surfaced as the `can_bustype` config key.
-- **No field history.** The gs_usb path is one commit, validated nowhere yet. Tier 6 of `docs/dev/TEST_PLAN.md` validates each row of the table above against a real adapter; results go in [`yam_acceptance.md`](./yam_acceptance.md). Until then, macOS hardware is a development convenience; Linux is the production target.
+- **No field history.** The gs_usb path is one commit, validated nowhere yet. Tier 6 of [`testing.md`](./testing.md) validates each row of the table above against a real adapter; results go in [`yam_acceptance.md`](./yam_acceptance.md). Until then, macOS hardware is a development convenience; Linux is the production target.
 
 ## Hard-won findings (verified during implementation)
 
-Each of these was established empirically against the pinned fork and will save you hours. Most are also pinned by a contract or unit test — if you change related code, check the traceability matrix in `docs/dev/TEST_PLAN.md` §7.
+Each of these was established empirically against the pinned fork and will save you hours. Most are also pinned by a contract or unit test — if you change related code, check the traceability table in [`testing.md`](./testing.md).
 
 ### 1. The collision check takes the RAW command, never a qpos expansion
 
@@ -144,7 +143,7 @@ CDK note: `constraints.SIUnit` has no radian; angles are `SIUnit.DIMENSIONLESS` 
 
 ### 7. `SimRobot` divergence — the compat surface
 
-`use_simulator: true` is the default and the primary CI path, so every gap below needs a shim or a typed "not supported in simulation" error (`io/simulator_compat.py`, in development):
+`use_simulator: true` is the default and the primary CI path, so every gap below needs a shim or a typed "not supported in simulation" error (`io/simulator_compat.py`):
 
 | Gap | Consequence |
 |---|---|
