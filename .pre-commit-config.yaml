@@ -41,4 +41,5 @@ repos:
     rev: 0.11.28
     hooks:
       - id: uv-sync
+        args: ["--locked", "--all-extras"]
       - id: uv-lock

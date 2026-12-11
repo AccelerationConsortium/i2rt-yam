@@ -55,8 +55,7 @@ dev = [
 [dependency-groups]
 # The bench SiLA clients (scripts/yam_teach.py, scripts/yam_sila_play.py) only;
 # the connector itself never imports it. Shared SiLA2 client plumbing
-# (connect/retry/timeout, error classification), as used by ot2-sila-client and
-# flex-sila-client. Notably it defaults tls=False: the CDK binds an insecure port
+# (connect/retry/timeout, error classification). Notably it defaults tls=False: the CDK binds an insecure port
 # unless given certificates, and a TLS handshake against a plaintext server hangs
 # rather than failing. A group, not an extra, and not a default group, so a
 # plain `uv sync --all-extras` leaves it out: it comes from the uoroboros
@@ -203,7 +202,7 @@ build-constraint-dependencies = ["scikit-build-core<0.10"]
 override-dependencies = ["msgpack>=1.2.3"]
 
 [tool.uv.sources]
-# Pinned by SHA (never by branch), from uoroboros integration/uo-tooling-and-sila-toolkit.
+# Pinned by SHA, never by branch.
 sila-toolkit = { git = "https://github.com/AccelerationConsortium/uoroboros.git", rev = "0af7120578f3a4ac7b7b78d2613e88c4171f0a57", subdirectory = "packages/sila-toolkit" }
 
 [build-system]

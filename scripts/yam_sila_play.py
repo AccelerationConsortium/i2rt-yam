@@ -13,9 +13,9 @@ Start the connector first, in another terminal::
 
 Then::
 
-    uv run python scripts/yam_sila_play.py --path ot2_to_flex
-    uv run python scripts/yam_sila_play.py approach_ot2 safe_pass_ot2 home
-    uv run python scripts/yam_sila_play.py --path ot2_to_flex --dry-run
+    uv run python scripts/yam_sila_play.py --path pick_and_place
+    uv run python scripts/yam_sila_play.py approach clear home
+    uv run python scripts/yam_sila_play.py --path pick_and_place --dry-run
 
 ``--dry-run`` resolves and prints the points without commanding anything.
 

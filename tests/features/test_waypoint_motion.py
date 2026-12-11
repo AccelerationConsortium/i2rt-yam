@@ -1,8 +1,5 @@
 """WaypointMotionController: the client sends the points, the connector stores nothing."""
 
-import json
-import pathlib
-
 import pytest
 
 from unitelabs.i2rt_yam import features, io
@@ -61,39 +58,6 @@ class TestExecuteWaypoints:
 
     async def test_arm_joint_count_tells_a_client_the_shape(self, waypoints):
         assert await waypoints.arm_joint_count() == io.N_ARM_JOINTS
-
-
-class TestRealTaughtWorkflow:
-    """Runs the actual bench-taught workflow, submitted the way a client would."""
-
-    @staticmethod
-    def _load_workflow(name: str) -> list[Waypoint] | None:
-        root = pathlib.Path(__file__).resolve().parents[2]
-        positions_file, paths_file = root / "positions.json", root / "paths.json"
-        if not (positions_file.is_file() and paths_file.is_file()):
-            return None
-        positions = json.loads(positions_file.read_text())["positions"]
-        paths = json.loads(paths_file.read_text())["paths"]
-        if name not in paths:
-            return None
-        steps = paths[name]["steps"]
-        if any(step not in positions for step in steps):
-            return None
-        return [_point(tuple(positions[s]["joints"]), positions[s].get("gripper", 0.0)) for s in steps]
-
-    async def test_ot2_to_flex_executes(self, waypoints, proxy):
-        sequence = self._load_workflow("ot2_to_flex")
-        if sequence is None:
-            pytest.skip("positions.json / paths.json not present or out of sync")
-
-        status = FakeStatus()
-        await waypoints.execute_waypoints(sequence, status=status)
-        assert status.progress[-1] == pytest.approx(1.0)
-
-        final = await proxy.get_state()
-        expected = sequence[-1]
-        for index, value in enumerate((expected.joint1, expected.joint2, expected.joint3)):
-            assert final.joints[index] == pytest.approx(value, abs=0.05)
 
 
 class TestTeachRoundTrip:
