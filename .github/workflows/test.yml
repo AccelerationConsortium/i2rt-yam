@@ -88,3 +88,25 @@ jobs:
           name: coverage-${{ matrix.os }}-py${{ matrix.python }}
           path: coverage.xml
           retention-days: 7
+
+  # Build the image the release publishes (release.yml), without pushing it,
+  # so a Dockerfile or lockfile change that breaks the image fails here first.
+  docker:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+
+      # The Dockerfile's `RUN --mount` needs BuildKit.
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: i2rt-yam:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Import smoke test
+        run: docker run --rm i2rt-yam:ci python -c "import unitelabs.i2rt_yam"
