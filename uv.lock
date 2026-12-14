@@ -1703,7 +1703,7 @@ dev = [
 
 [[package]]
 name = "unitelabs-i2rt-yam"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "gs-usb", marker = "sys_platform == 'darwin'" },

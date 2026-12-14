@@ -1,6 +1,6 @@
 [project]
 name = "unitelabs-i2rt-yam"
-version = "0.1.0"
+version = "0.2.0"
 description = "A SiLA2 connector for the I2RT YAM 6-DOF robot arm"
 readme = "README.md"
 license = "MIT"
