@@ -63,7 +63,8 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          section=$(printf '## Container image\n\n```sh\ndocker pull %s:%s\n```\n\nDigest: `%s`\n' "$IMAGE" "$version" "$DIGEST")
+          # docker pull rejects uppercase; metadata-action already lowercased the pushed name.
+          section=$(printf '## Container image\n\n```sh\ndocker pull %s:%s\n```\n\nDigest: `%s`\n' "${IMAGE,,}" "$version" "$DIGEST")
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             body=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)
             gh release edit "$GITHUB_REF_NAME" --notes "$(printf '%s\n\n%s\n' "$body" "$section")"
